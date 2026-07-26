@@ -1,13 +1,13 @@
 ---
 document_id: UOR-EST-LOGIN-DESIGN-001
 title: UOR Estudante — Login responsivo
-status: review
+status: approved
 owner: Produto UOR Estudante
 authority: normative
 version: 1.0
 last_reviewed: 2026-07-26
-approved_by:
-approved_at:
+approved_by: Product Owner
+approved_at: 2026-07-26
 review_cycle: por alteração material
 next_review: após validação da implementação
 depends_on:
