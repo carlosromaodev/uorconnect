@@ -448,11 +448,13 @@ function InvitationEntry({ token }: { token: string }) {
     return () => window.clearTimeout(timer);
   }, []);
 
-  if (invitation.isPending || (intro && invitation.data?.category === "NUCLEO")) {
+  if (invitation.isPending || (invitation.isError && invitation.isFetching) || (intro && invitation.data?.category === "NUCLEO")) {
     return <NucleusLayout dark><NucleusLoader branded title="A abrir o teu convite" subtitle={nucleusName} /></NucleusLayout>;
   }
   if (invitation.isError) {
-    const unavailable = invitation.error instanceof ApiError && [404, 410].includes(invitation.error.status);
+    const unavailable = invitation.error instanceof ApiError && (
+      invitation.error.status === 410 || (invitation.error.status === 404 && /^convite\b/i.test(invitation.error.message))
+    );
     return <NucleusLayout><Problem
       title={unavailable ? "Este convite já não funciona" : "Não foi possível verificar o convite"}
       description={unavailable ? "O link pode ter expirado ou sido revogado. Pede um novo link à equipa do Núcleo." : "O serviço de inscrições está temporariamente indisponível. Tenta novamente."}
