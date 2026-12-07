@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, GraduationCap, Lock } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, GraduationCap, Landmark, Lock } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -142,7 +142,7 @@ export function StudentLoginForm({
   };
 
   return (
-    <form onSubmit={handleLogin} className={compact ? "space-y-4" : "space-y-5"}>
+    <form onSubmit={handleLogin} className={secretaryOnly ? "nucleus-login-form" : compact ? "space-y-4" : "space-y-5"}>
       {!secretaryOnly && <>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {(["uor", "isptec"] as const).map((provider) => {
@@ -191,7 +191,7 @@ export function StudentLoginForm({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
+            className={secretaryOnly ? "nucleus-shake overflow-hidden" : "overflow-hidden"}
             role="alert"
           >
             <div className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/[0.06] p-3.5">
@@ -202,6 +202,11 @@ export function StudentLoginForm({
         )}
       </AnimatePresence>
 
+      <div className={secretaryOnly ? "nucleus-login-card" : compact ? "space-y-4" : "space-y-5"}>
+      {secretaryOnly && <div className="nucleus-provider">
+        <span className="nucleus-symbol"><Landmark size={19} /></span>
+        <div><strong>Secretaria · UOR</strong><p>Universidade Óscar Ribas</p></div>
+      </div>}
       <div className="space-y-2">
         {loginMode === "uor" ? (
           <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
@@ -235,6 +240,8 @@ export function StudentLoginForm({
         <label htmlFor={`${formId}-identifier`} className="text-xs font-semibold text-muted-foreground">
           {identifierType === "username" && loginMode === "uor" ? "Nome de utilizador" : "Número de estudante"}
         </label>
+        <div className={secretaryOnly && identifierType === "studentNumber" ? "nucleus-number-field" : undefined}>
+        {secretaryOnly && identifierType === "studentNumber" && <span aria-hidden="true">UOR</span>}
         <Input
           id={`${formId}-identifier`}
           type="text"
@@ -262,6 +269,7 @@ export function StudentLoginForm({
             fieldErrors.number && "border-destructive/50 focus-visible:ring-destructive/30",
           )}
         />
+        </div>
         <AnimatePresence>
           {fieldErrors.number && (
             <motion.p
@@ -320,12 +328,13 @@ export function StudentLoginForm({
           )}
         </AnimatePresence>
       </div>
+      </div>
 
       {secretaryOnly && <p className="nucleus-muted text-xs">Esqueceu-se da palavra-passe? Peça ajuda na Secretaria da UOR.</p>}
 
       <Button
         type="submit"
-        className="h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-none transition-all hover:bg-primary/90"
+        className={secretaryOnly ? "nucleus-button nucleus-primary-action" : "h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-none transition-all hover:bg-primary/90"}
         disabled={loading}
       >
         {loading ? (
@@ -333,6 +342,8 @@ export function StudentLoginForm({
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
             {secretaryOnly ? "A ler os dados da Secretaria…" : "A extrair dados..."}
           </span>
+        ) : secretaryOnly ? (
+          <>{academicSubmitLabel}<span className="nucleus-action-icon"><ArrowRight size={17} /></span></>
         ) : (
           <span className="flex items-center gap-2">
             <Lock className="h-4 w-4" />

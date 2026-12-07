@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
+import { Check, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { NucleusHandoff, NucleusLayout } from "@/features/nucleus/NucleusLayout";
 import { ApiError, api, getToken, setToken } from "@/lib/api";
@@ -59,14 +59,13 @@ export default function AdminLoginPage() {
   }
 
   return <NucleusLayout title="Consola" handoff={desktop ? <NucleusHandoff admin url={window.location.href} onContinue={() => setDesktop(false)} /> : undefined}>
-    <section className="nucleus-auth nucleus-flow-stack nucleus-enter">
-      <span className="nucleus-symbol"><ShieldCheck size={26} /></span>
+    <section className="nucleus-auth nucleus-flow-stack nucleus-enter nucleus-screen">
       <div className="nucleus-heading">
         <h1>Entrar na consola</h1>
         <p>Usa o número de estudante e a palavra-passe da Secretaria.</p>
       </div>
-      <form className="nucleus-flow-stack" onSubmit={event => void submit(event)}>
-        {error && <p role="alert" className="nucleus-message">{error}</p>}
+      <form className="nucleus-flow-stack nucleus-login-form" onSubmit={event => void submit(event)}>
+        {error && <p role="alert" className="nucleus-message nucleus-shake">{error}</p>}
         <label htmlFor="admin-student-number" className="nucleus-field">Número de estudante
           <input id="admin-student-number" className="nucleus-input" type="text" inputMode="numeric" autoComplete="username"
             placeholder="Ex.: 20243454" maxLength={12} value={identifier} disabled={stage !== "idle"}
@@ -84,7 +83,7 @@ export default function AdminLoginPage() {
         <button className="nucleus-button" type="submit" disabled={stage !== "idle"} aria-live="polite">
           {stage === "authenticating" ? <><span className="nucleus-spinner" /> A verificar…</> :
             stage === "verified" ? <><Check size={19} /> Identidade confirmada</> :
-            <>Entrar <ArrowRight size={18} /></>}
+            "Entrar"}
         </button>
       </form>
       <p className="nucleus-security-note"><LockKeyhole size={15} /> Sessão cifrada · acesso registado</p>

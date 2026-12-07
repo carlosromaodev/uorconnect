@@ -3,14 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowRight, BadgeCheck, Camera, Check, ChevronDown, CircleAlert, Clock3, Database, Download,
-  FileText, Globe2, GraduationCap, ImagePlus, Landmark, Lightbulb, LockKeyhole, Megaphone,
+  FileText, Globe2, GraduationCap, ImagePlus, Landmark, Lightbulb, Megaphone,
   Share2, Truck, Users, Wallet, Wrench,
 } from "lucide-react";
 import { StudentLoginForm } from "@/components/auth/StudentLoginForm";
-import { getToken, setToken, api, isAuthError, isForbiddenError, type TeamCredentialMember, type TeamCredentialNucleusContext, type TeamCredentialPublicSubmission, type TeamMembershipClaim } from "@/lib/api";
+import { getToken, setToken, api, ApiError, isAuthError, isForbiddenError, type TeamCredentialMember, type TeamCredentialNucleusContext, type TeamCredentialPublicSubmission, type TeamMembershipClaim } from "@/lib/api";
 import { readCompressedImageFileAsDataUrl } from "@/lib/project-media";
 import { downloadBlobFile } from "@/lib/student-documents";
-import { NucleusHandoff, NucleusLayout, NucleusLoader, nucleusName } from "./NucleusLayout";
+import { NucleusArrow, NucleusHandoff, NucleusLayout, NucleusLoader, NucleusLogo, NucleusQR, nucleusName } from "./NucleusLayout";
 
 const LegacyInvitation = lazy(() => import("@/pages/TeamCredentialInvitation"));
 
@@ -47,12 +47,16 @@ function initialProfile(student: TeamCredentialNucleusContext["student"]): TeamC
   };
 }
 
-function Problem({ title, description, onRetry }: { title: string; description: string; onRetry?: () => void }) {
-  return <section className="nucleus-outcome nucleus-enter">
+function Problem({ title, description, onRetry, retryLabel = "Tentar outra conta" }: {
+  title: string; description: string; onRetry?: () => void; retryLabel?: string;
+}) {
+  return <section className="nucleus-outcome nucleus-enter nucleus-screen nucleus-outcome-left">
     <span className="nucleus-symbol nucleus-symbol-error"><CircleAlert size={28} /></span>
     <h1>{title}</h1><p className="nucleus-muted">{description}</p>
-    {onRetry && <button className="nucleus-button" onClick={onRetry}>Tentar outra conta <ArrowRight size={18} /></button>}
-    <Link className={onRetry ? "nucleus-text-link" : "nucleus-secondary"} to="/">Voltar ao UOR Connect</Link>
+    <div className="nucleus-bottom">
+      {onRetry && <button className="nucleus-button nucleus-primary-action" onClick={onRetry}>{retryLabel} <NucleusArrow /></button>}
+      <Link className={onRetry ? "nucleus-text-link" : "nucleus-secondary"} to="/">Voltar ao UOR Connect</Link>
+    </div>
   </section>;
 }
 
@@ -60,16 +64,38 @@ function Photo({ name, url, className }: { name: string; url?: string | null; cl
   return <span className={`nucleus-avatar ${className ?? ""}`}>{url ? <img src={url} alt="" /> : initials(name) || <Camera size={23} />}</span>;
 }
 
-function Pass({ name, area, role, photo, number, course, active }: {
-  name: string; area: string; role: string; photo?: string | null; number: string; course?: string | null; active: boolean;
+function Pass({ name, area, role, photo, number, course, phone, email, credential }: {
+  name: string; area: string; role: string; photo?: string | null; number: string; course?: string | null;
+  phone?: string | null; email?: string | null; credential?: TeamCredentialMember | null;
 }) {
-  return <article className="nucleus-pass nucleus-flip" aria-label={active ? "Passe ativo do Núcleo" : "Pré-visualização do passe"}>
-    <header><span>NEIC · ÁREA</span><span className="nucleus-pass-state"><i />{active ? "Ativo" : "Pendente"}</span></header>
-    <h2>{area}</h2>
-    <div className="nucleus-pass-person"><Photo name={name} url={photo} /><div><strong>{name}</strong><span>{role}</span></div></div>
-    <dl><div><dt>N.º de estudante</dt><dd>{number}</dd></div>{course && <div><dt>Curso</dt><dd>{course}</dd></div>}</dl>
-    <footer><span>{active ? "Membro do Núcleo" : "Aguarda aprovação"}</span><strong>NEIC · UOR</strong></footer>
+  const profileUrl = credential ? new URL(`/equipa/perfil/${encodeURIComponent(credential.publicSlug)}`, window.location.origin).href : undefined;
+  return <article className="nucleus-pass nucleus-flip" aria-label={credential ? "Passe ativo do Núcleo" : "Pré-visualização do passe"}>
+    <div className="nucleus-pass-cover">
+      <header><NucleusLogo light /><span className="nucleus-pass-state"><i />{credential ? "Ativo" : "Pendente"}</span></header>
+      <p className="nucleus-eyebrow">NEIC · Área</p><h2>{area}</h2>
+      <Photo name={photo ? name : ""} url={photo} />
+    </div>
+    <div className="nucleus-pass-body">
+      <div className="nucleus-pass-person"><strong>{name}</strong><span>{role} · {area}</span></div>
+      <dl>
+        <div><dt>N.º de estudante</dt><dd>{number}</dd></div>
+        {course && <div><dt>Curso</dt><dd>{course}</dd></div>}
+        {phone && <div><dt>Telefone</dt><dd>{phone}</dd></div>}
+        {email && <div className="nucleus-pass-email"><dt>E-mail</dt><dd>{email}</dd></div>}
+      </dl>
+      <footer>
+        <div><span>{credential?.expiresAt ? `Válido até ${formatDate(credential.expiresAt)}` : credential ? "Membro do Núcleo" : "Aguarda aprovação"}</span><strong>NEIC · UOR</strong></div>
+        {profileUrl ? <NucleusQR value={profileUrl} label="Código QR do perfil público do membro" /> : <span className="nucleus-pass-clock"><Clock3 size={19} /></span>}
+      </footer>
+    </div>
   </article>;
+}
+
+function Celebration() {
+  return <div className="nucleus-confetti" aria-hidden="true">
+    {[5, 12, 20, 27, 36, 44, 55, 63, 72, 79, 87, 94].map((offset, index) =>
+      <i key={offset} style={{ "--confetti-x": `${offset}%`, "--confetti-order": index } as CSSProperties} />)}
+  </div>;
 }
 
 function ClaimOutcome({ context, claim, credential: existingCredential, retry }: {
@@ -95,7 +121,9 @@ function ClaimOutcome({ context, claim, credential: existingCredential, retry }:
     if (existingCredential || claim?.status !== "APPROVED") return;
     let active = true;
     api.teamCredentials.myCredential().then(response => {
-      if (active && response.credential?.id === claim.credentialId) setCredential(response.credential);
+      const match = response.credentials?.find(item => item.id === claim.credentialId)
+        ?? (response.credential?.id === claim.credentialId ? response.credential : null);
+      if (active && match) setCredential(match);
     }).catch(() => {
       if (active) setAction("Podes consultar o passe na tua área.");
     });
@@ -130,31 +158,46 @@ function ClaimOutcome({ context, claim, credential: existingCredential, retry }:
   }
 
   return <NucleusLayout title={showPass ? "O meu passe" : "Candidatura ao Núcleo"} step={3} accent={theme.color}>
-    <section className="nucleus-flow-stack nucleus-enter" key={String(showPass)}>
+    <section className={`nucleus-flow-stack nucleus-enter nucleus-screen${approved && !showPass ? " nucleus-approved" : ""}`} key={String(showPass)}>
       {showPass && credential ? <>
-        <Pass name={name} role={role} area={area} photo={credential.photoUrl ?? student.avatarUrl} number={student.studentNumber} course={credential.course ?? student.course} active />
+        <Pass name={name} role={role} area={area} photo={credential.photoUrl ?? student.avatarUrl} number={student.studentNumber}
+          course={credential.course ?? student.course} phone={credential.phone ?? student.phone} email={credential.email ?? student.email} credential={credential} />
         <div className="nucleus-actions">
-          <button className="nucleus-button" disabled={downloading} onClick={() => void download()}><Download size={18} /> {downloading ? "A descarregar…" : "Descarregar"}</button>
+          <button className="nucleus-secondary" disabled={downloading} onClick={() => void download()}><Download size={18} /> {downloading ? "A descarregar…" : "Descarregar"}</button>
           <button className="nucleus-secondary" onClick={() => void share()}><Share2 size={18} /> Partilhar</button>
         </div>
       </> : <>
-        <div className="nucleus-outcome-title">
-          <span className={`nucleus-symbol ${rejected ? "nucleus-symbol-error" : approved ? "nucleus-symbol-success nucleus-celebrate" : "nucleus-symbol-wait"}`}>
-            {rejected ? <CircleAlert size={28} /> : approved ? <Check size={30} /> : <Clock3 size={28} />}
-          </span>
+        {approved && <Celebration />}
+        <div className={`nucleus-outcome-title${approved ? "" : " nucleus-outcome-left"}`}>
+          {rejected && <span className="nucleus-symbol nucleus-symbol-error"><CircleAlert size={28} /></span>}
+          {approved && <>
+            <div className="nucleus-avatar-medal nucleus-celebrate"><Photo name={name} url={claim?.photoUrl ?? student.avatarUrl} /><span><Check size={18} /></span></div>
+            <p className="nucleus-eyebrow">Tomada de posse aprovada</p>
+          </>}
           <h1>{rejected ? "Candidatura recusada" : approved ? `Bem-vindo ao Núcleo, ${firstName}` : "Inscrição recebida"}</h1>
           <p className="nucleus-muted">{rejected ? claim?.reviewNote ?? "Contacta o Núcleo para confirmar os dados da candidatura." : approved ? "A tua candidatura foi aprovada. Já fazes parte da equipa do NEIC." : "A equipa do Núcleo vai analisar a tua candidatura."}</p>
         </div>
-        <div className="nucleus-summary"><Photo name={name} url={claim?.photoUrl ?? student.avatarUrl} /><div><strong>{name}</strong><span>{area} · {role}</span></div></div>
+        {approved ? <dl className="nucleus-approval-data">
+          <div><dt>Área</dt><dd>{area}</dd></div><div><dt>Função</dt><dd>{role}</dd></div>
+          {claim?.reviewedAt && <div><dt>Desde</dt><dd>{formatDate(claim.reviewedAt)}</dd></div>}
+        </dl> : <div className="nucleus-summary">
+          <Photo name={name} url={claim?.photoUrl ?? student.avatarUrl} /><div><strong>{name}</strong><span>{area} · {role}</span></div>
+          {!rejected && <span className="nucleus-chip">Em análise</span>}
+        </div>}
         {!rejected && !approved && <ol className="nucleus-timeline">
-          <li><Check size={18} /><div><strong>Identidade confirmada</strong><p>Conta da Secretaria UOR</p></div></li>
-          <li><Clock3 size={18} /><div><strong>Em análise</strong><p>Aprovação pela equipa do Núcleo</p></div></li>
+          <li><span><Check size={14} /></span><div><strong>Identidade confirmada</strong><p>Conta da Secretaria UOR</p></div></li>
+          <li><span><Check size={14} /></span><div><strong>Pedido enviado</strong><p>{area} · {role}</p></div></li>
+          <li><span><Clock3 size={14} /></span><div><strong>Aprovação da administração</strong><p>A equipa está a rever a candidatura.</p></div></li>
         </ol>}
-        {rejected && <button className="nucleus-button" onClick={retry}>Rever e reenviar <ArrowRight size={18} /></button>}
-        {approved && credential && <button className="nucleus-button" onClick={() => setShowPass(true)}>Ver o meu passe <ArrowRight size={18} /></button>}
       </>}
       {action && <p role="status" className="nucleus-muted">{action}</p>}
-      <Link className="nucleus-secondary" to={approved ? "/minha-area" : "/"}>{approved ? "Ir para a minha área" : "Fechar"}</Link>
+      <div className="nucleus-bottom">
+        {rejected && <button className="nucleus-button nucleus-primary-action" onClick={retry}>Rever e reenviar <NucleusArrow /></button>}
+        {approved && credential && !showPass && <button className="nucleus-button nucleus-primary-action" onClick={() => setShowPass(true)}>Ver o meu passe <NucleusArrow /></button>}
+        <Link className={showPass ? "nucleus-button nucleus-primary-action" : "nucleus-secondary"} to={approved ? "/minha-area" : "/"}>
+          {approved ? "Ir para a minha área" : "Fechar"}{showPass && <NucleusArrow />}
+        </Link>
+      </div>
     </section>
   </NucleusLayout>;
 }
@@ -267,20 +310,14 @@ function AppointmentForm({ context, token, onClaim }: {
         <button className="nucleus-button" disabled={!role} onClick={() => changeSection("profile")}>Continuar para o perfil <ArrowRight size={18} /></button>
       </> : area && role && <form className="nucleus-flow-stack" onSubmit={event => void submit(event)}>
         <div className="nucleus-heading"><h1>Confirma o teu perfil</h1><p>Confere os dados da Secretaria e prepara a fotografia para o passe.</p></div>
-        <Pass name={form.name || "Estudante"} area={area.label} role={role.label} number={student.studentNumber} course={form.course} photo={form.photoUrl} active={false} />
+        <Pass name={form.name || "Estudante"} area={area.label} role={role.label} number={student.studentNumber}
+          course={form.course} phone={student.phone} email={form.email} photo={form.photoUrl} />
         <fieldset className="nucleus-flow-stack" disabled={saving}>
           <div className="nucleus-photo-options">
             <label className="nucleus-secondary"><Camera size={18} /> Tirar fotografia<input className="sr-only" type="file" accept="image/*" capture="user" onChange={event => void loadPhoto(event.target.files?.[0])} /></label>
             <label className="nucleus-secondary"><ImagePlus size={18} /> Escolher foto<input className="sr-only" type="file" accept="image/*" onChange={event => void loadPhoto(event.target.files?.[0])} /></label>
           </div>
           <label className="nucleus-check"><input type="checkbox" checked={form.consentPhotoCredential === true} onChange={event => updateField("consentPhotoCredential", event.target.checked)} /> Autorizo usar a minha fotografia na credencial do Núcleo.</label>
-          <dl className="nucleus-identity-fields">
-            <div><dt>Nome completo</dt><dd>{form.name || "Por preencher"}</dd></div>
-            <div><dt>Número de estudante</dt><dd>{student.studentNumber}</dd></div>
-            <div><dt>Curso</dt><dd>{form.course || "Por preencher"}</dd></div>
-            <div><dt>Telefone da Secretaria</dt><dd>{student.phone || "Por preencher"}</dd></div>
-            <div><dt>E-mail</dt><dd>{form.email || "Por preencher"}</dd></div>
-          </dl>
           <details className="nucleus-details">
             <summary>Rever dados e informações opcionais <ChevronDown size={17} /></summary>
             <div className="nucleus-flow-stack">
@@ -299,8 +336,8 @@ function AppointmentForm({ context, token, onClaim }: {
           </details>
         </fieldset>
         {error && <p className="nucleus-message" role="alert" tabIndex={-1} ref={errorRef}>{error}</p>}
-        <button className="nucleus-button" type="submit" disabled={saving || readingPhoto}>
-          {saving ? <><span className="nucleus-spinner" /> A enviar…</> : readingPhoto ? "A preparar a fotografia…" : <>Enviar candidatura <ArrowRight size={18} /></>}
+        <button className="nucleus-button nucleus-primary-action" type="submit" disabled={saving || readingPhoto}>
+          {saving ? <>A enviar… <span className="nucleus-spinner" /></> : readingPhoto ? "A preparar a fotografia…" : <>Enviar candidatura <NucleusArrow /></>}
         </button>
       </form>}
     </section>
@@ -357,31 +394,37 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
 
   if (error) return <NucleusLayout><Problem title="Não foi possível validar o acesso" description={error} onRetry={clearSession} /></NucleusLayout>;
   if (!accepted) return <NucleusLayout title={member.invitationExpiresAt ? `Válido até ${formatDate(member.invitationExpiresAt)}` : undefined} handoff={desktop}>
-    <section className="nucleus-flow-stack nucleus-enter">
+    <section className="nucleus-flow-stack nucleus-enter nucleus-screen">
       <div className="nucleus-invite-card">
+        <div className="nucleus-invite-meta"><span className="nucleus-chip">{token.startsWith("bulk_nucleo_") ? "Convite coletivo" : "Convite pessoal"}</span><span>N.º {token.slice(-4).toUpperCase()}</span></div>
         <p className="nucleus-eyebrow">Convite para integrar</p>
         <h1>{nucleusName}</h1>
         <div><span className="nucleus-invite-icon"><Users size={23} /></span><span>Universidade Óscar Ribas</span></div>
       </div>
       <div className="nucleus-heading"><h2>Candidaturas para novos membros</h2><p>Confirma a tua identidade, escolhe a área em que queres participar e envia a candidatura.</p></div>
-      <button className="nucleus-button" onClick={() => setAccepted(true)}>Começar inscrição <ArrowRight size={18} /></button>
-      <Link className="nucleus-text-link" to="/">Voltar ao UOR Connect</Link>
+      <div className="nucleus-bottom">
+        <button className="nucleus-button nucleus-primary-action" onClick={() => setAccepted(true)}>Começar inscrição <NucleusArrow /></button>
+        <Link className="nucleus-text-link" to="/">Voltar ao UOR Connect</Link>
+      </div>
     </section>
   </NucleusLayout>;
   if (!signedIn) return <NucleusLayout title="Convite NEIC" step={1} handoff={desktop} onBack={() => setAccepted(false)}>
-    <section className="nucleus-flow-stack nucleus-enter nucleus-auth">
+    <section className="nucleus-flow-stack nucleus-enter nucleus-auth nucleus-screen">
       <div className="nucleus-heading"><h1>Entra com a conta da Secretaria</h1><p>Usamos os dados académicos para confirmar a tua identidade.</p></div>
-      <div className="nucleus-provider"><span className="nucleus-symbol"><GraduationCap size={23} /></span><div><strong>Secretaria · UOR</strong><p>Universidade Óscar Ribas</p></div><LockKeyhole size={17} /></div>
       {loginNotice && <p role="alert" className="nucleus-message">{loginNotice}</p>}
       <StudentLoginForm compact secretaryOnly submitLabel="Verificar identidade" onSuccess={() => { setLoginNotice(""); setSignedIn(true); }} />
     </section>
   </NucleusLayout>;
   if (!context) return <NucleusLayout title="Convite NEIC" step={1} handoff={desktop}><NucleusLoader title="A validar a tua identidade" subtitle="A consultar os dados da Secretaria" /></NucleusLayout>;
-  if (greeting) return <NucleusLayout title="Convite NEIC" step={1} handoff={desktop}>
-    <section className="nucleus-greeting nucleus-enter" role="status">
-      <Photo name={context.student.name ?? ""} url={context.student.avatarUrl} /><h1>{context.student.name ? `Olá, ${context.student.name.split(" ")[0]}` : "Identidade confirmada"}</h1>
-      <p>{[context.student.course, context.student.studentNumber].filter(Boolean).join(" · ")}</p>
-      <ul><li><Check size={17} /> Conta da Secretaria confirmada</li><li><Check size={17} /> A preparar a candidatura</li></ul>
+  if (greeting) return <NucleusLayout handoff={desktop}>
+    <section className="nucleus-greeting nucleus-enter nucleus-screen" role="status">
+      <div className="nucleus-curtain" aria-hidden="true"><NucleusLogo light /></div>
+      <p>Olá,</p><h1>{context.student.name || "Identidade confirmada"}</h1>
+      <div className="nucleus-greeting-tags">
+        {context.student.course && <span><GraduationCap size={15} /> {context.student.course}</span>}
+        <span>{context.student.studentNumber}</span>
+      </div>
+      <ul><li><Check size={17} /> Conta da Secretaria confirmada</li><li><Check size={17} /> Dados académicos recebidos</li><li><span className="nucleus-spinner" /> A preparar a candidatura</li></ul>
     </section>
   </NucleusLayout>;
   if ((claim && claim.status !== "CANCELED") || context.claimedCredential) {
@@ -408,8 +451,15 @@ function InvitationEntry({ token }: { token: string }) {
   if (invitation.isPending || (intro && invitation.data?.category === "NUCLEO")) {
     return <NucleusLayout dark><NucleusLoader branded title="A abrir o teu convite" subtitle={nucleusName} /></NucleusLayout>;
   }
-  if (invitation.isError) return <NucleusLayout><Problem title="Este convite já não funciona"
-    description={invitation.error.message || "Confirma o endereço do convite com o responsável do Núcleo."} /></NucleusLayout>;
+  if (invitation.isError) {
+    const unavailable = invitation.error instanceof ApiError && [404, 410].includes(invitation.error.status);
+    return <NucleusLayout><Problem
+      title={unavailable ? "Este convite já não funciona" : "Não foi possível verificar o convite"}
+      description={unavailable ? "O link pode ter expirado ou sido revogado. Pede um novo link à equipa do Núcleo." : "O serviço de inscrições está temporariamente indisponível. Tenta novamente."}
+      retryLabel="Tentar novamente"
+      onRetry={unavailable ? undefined : () => { void invitation.refetch(); }}
+    /></NucleusLayout>;
+  }
   return invitation.data.category === "NUCLEO"
     ? <InvitationFlow key={token} token={token} member={invitation.data} />
     : <LegacyInvitation initialMember={invitation.data} />;
