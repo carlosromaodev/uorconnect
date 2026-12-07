@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/sonner";
 import { api, getToken, isAuthError, isForbiddenError, setToken, type AdminAccessProfile, type TeamCredentialAdminSessionProfile, type TeamCredentialPublicSubmission, type TeamCredentialRequirement } from "@/lib/api";
 import { readCompressedImageFileAsDataUrl } from "@/lib/project-media";
+import { NucleusLayout, NucleusLoader, nucleusName } from "@/features/nucleus/NucleusLayout";
 
 const AdminWorkspace = lazy(() => import("@/features/admin/AdminWorkspace"));
 
@@ -76,47 +77,29 @@ function getAdminProfileCompletionScore(missingFields: TeamCredentialRequirement
 
 function AdminAccessFallback({ message = "A preparar painel administrativo..." }: { message?: string }) {
   return (
-    <div className="min-h-screen bg-slate-50 px-4 pt-6">
-      <div className="mx-auto w-full max-w-5xl">
-        <div className="site-loading-bar" role="status" aria-label={message}>
-          <span className="site-loading-bar__track">
-            <span className="site-loading-bar__progress" />
-          </span>
-          <span className="site-loading-bar__label">{message}</span>
-        </div>
-      </div>
-    </div>
+    <NucleusLayout dark title="Consola NEIC">
+      <NucleusLoader branded title={message} subtitle={nucleusName} />
+    </NucleusLayout>
   );
 }
 
 function AdminAccessDenied({ forbidden }: { forbidden: boolean }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="h-1 bg-gradient-to-r from-red-500 via-red-400 to-red-300" />
-          <div className="flex flex-col items-center gap-4 p-8 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-600">
-              {forbidden ? <AlertTriangle className="h-6 w-6" /> : <Lock className="h-6 w-6" />}
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold text-slate-900">Acesso restrito</h1>
-              <p className="mt-1.5 text-sm text-slate-500">
-                {forbidden
-                  ? "A tua conta não tem permissões para aceder a esta área administrativa."
-                  : "Inicia sessão com uma conta autorizada do núcleo."}
-              </p>
-            </div>
-            <Button asChild className="h-10 rounded-lg bg-slate-900 hover:bg-slate-800">
-              <Link to="/admin/login" onClick={() => setToken(null)}>
-                <Shield className="mr-2 h-4 w-4" />
-                Entrar com conta autorizada
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <NucleusLayout title="Consola NEIC">
+      <section className="nucleus-outcome nucleus-enter">
+        <span className={`nucleus-symbol${forbidden ? " nucleus-symbol-error" : ""}`}>
+          {forbidden ? <AlertTriangle size={27} /> : <Lock size={27} />}
+        </span>
+        <h1>{forbidden ? "Esta conta não tem acesso" : "Área reservada ao Núcleo"}</h1>
+        <p className="nucleus-muted">{forbidden
+          ? "A tua conta não tem permissões para aceder à consola administrativa."
+          : "Inicia sessão com uma conta autorizada para abrir a consola administrativa."}</p>
+        <Link className="nucleus-button" to="/admin/login" onClick={() => setToken(null)}>
+          <Shield size={17} /> {forbidden ? "Entrar com outra conta" : "Entrar com conta autorizada"}
+        </Link>
+        <Link className="nucleus-text-link" to="/">Voltar ao portal público</Link>
+      </section>
+    </NucleusLayout>
   );
 }
 
@@ -243,17 +226,17 @@ function AdminProfileCompletionGate({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8">
-      <div className="mx-auto max-w-5xl">
+    <NucleusLayout wide title="Consola NEIC" headerDetail={<strong>{completionScore}%</strong>}>
+      <div className="nucleus-admin-profile nucleus-enter">
         {/* Header */}
         <div className="mb-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <div className="nucleus-symbol">
               <User className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-slate-900">Completar perfil administrativo</h1>
-              <p className="text-sm text-slate-500">Confirma os teus dados antes de aceder à consola.</p>
+              <h1>{form.name.trim() ? `Falta pouco, ${form.name.trim().split(/\s+/)[0]}` : "Completa o teu perfil"}</h1>
+              <p className="nucleus-muted">Confirma os teus dados antes de aceder à consola.</p>
             </div>
           </div>
         </div>
@@ -270,7 +253,7 @@ function AdminProfileCompletionGate({
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
-                    completionScore === 100 ? "bg-emerald-500" : "bg-slate-900"
+                    completionScore === 100 ? "bg-emerald-500" : "bg-[#f7862a]"
                   }`}
                   style={{ width: `${completionScore}%` }}
                 />
@@ -411,7 +394,7 @@ function AdminProfileCompletionGate({
 
               {/* Submit */}
               <Button
-                className="h-10 w-full rounded-lg bg-slate-900 text-sm font-medium text-white shadow-sm hover:bg-slate-800"
+                className="nucleus-button w-full"
                 disabled={saving || !allRequiredDone}
                 onClick={() => void handleSubmit()}
               >
@@ -495,7 +478,7 @@ function AdminProfileCompletionGate({
           </aside>
         </div>
       </div>
-    </div>
+    </NucleusLayout>
   );
 }
 

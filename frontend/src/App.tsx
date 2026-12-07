@@ -40,7 +40,7 @@ const MinhaArea = lazy(() => import("./pages/MinhaArea"));
 const SubmissionReceipt = lazy(() => import("./pages/SubmissionReceipt"));
 const PublicValidation = lazy(() => import("./pages/PublicValidation"));
 const TeamInvitation = lazy(() => import("./pages/TeamInvitation"));
-const TeamCredentialInvitation = lazy(() => import("./pages/TeamCredentialInvitation"));
+const TeamCredentialInvitation = lazy(() => import("./features/nucleus/NucleusInvitation"));
 const TeamMemberProfile = lazy(() => import("./pages/TeamMemberProfile"));
 const CompletarPerfil = lazy(() => import("./pages/CompletarPerfil"));
 const PassportReferralInvite = lazy(() => import("./pages/PassportReferralInvite"));
@@ -170,7 +170,7 @@ const AppContent = () => {
     !studentProductRoute;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="uor-app-shell flex min-h-screen flex-col">
       {showChrome ? (
         <Suspense fallback={<ChromeFallback />}>
           <Navbar />

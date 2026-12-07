@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, GraduationCap, Lock } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
@@ -62,13 +62,16 @@ export function StudentLoginForm({
   onSuccess,
   submitLabel = "Entrar",
   compact = false,
+  secretaryOnly = false,
 }: {
   onSuccess?: (student?: StudentProfile | null) => void;
   submitLabel?: string;
   compact?: boolean;
   mode?: "portal";
   allowConventional?: boolean;
+  secretaryOnly?: boolean;
 }) {
+  const formId = useId();
   const [loginMode, setLoginMode] = useState<"uor" | "isptec">("uor");
   const [identifierType, setIdentifierType] = useState<"studentNumber" | "username">("studentNumber");
   const [studentNumber, setStudentNumber] = useState("");
@@ -140,6 +143,7 @@ export function StudentLoginForm({
 
   return (
     <form onSubmit={handleLogin} className={compact ? "space-y-4" : "space-y-5"}>
+      {!secretaryOnly && <>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {(["uor", "isptec"] as const).map((provider) => {
           const theme = academicLoginThemes[provider];
@@ -179,6 +183,7 @@ export function StudentLoginForm({
         <span>OU</span>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
+      </>}
 
       <AnimatePresence>
         {error && (
@@ -187,6 +192,7 @@ export function StudentLoginForm({
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
+            role="alert"
           >
             <div className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/[0.06] p-3.5">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -200,12 +206,13 @@ export function StudentLoginForm({
         {loginMode === "uor" ? (
           <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
             {([
-              ["studentNumber", "Número"],
-              ["username", "Nome"],
+              ["studentNumber", secretaryOnly ? "Número de estudante" : "Número"],
+              ["username", secretaryOnly ? "Nome de utilizador" : "Nome"],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
+                disabled={loading}
                 onClick={() => {
                   setIdentifierType(value);
                   setStudentNumber("");
@@ -225,12 +232,14 @@ export function StudentLoginForm({
             ))}
           </div>
         ) : null}
-        <label className="text-xs font-semibold text-muted-foreground">
+        <label htmlFor={`${formId}-identifier`} className="text-xs font-semibold text-muted-foreground">
           {identifierType === "username" && loginMode === "uor" ? "Nome de utilizador" : "Número de estudante"}
         </label>
         <Input
+          id={`${formId}-identifier`}
           type="text"
           required
+          disabled={loading}
           autoComplete="username"
           inputMode={identifierType === "username" && loginMode === "uor" ? "text" : "numeric"}
           placeholder={
@@ -268,11 +277,13 @@ export function StudentLoginForm({
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-muted-foreground">Palavra-passe</label>
+        <label htmlFor={`${formId}-password`} className="text-xs font-semibold text-muted-foreground">Palavra-passe</label>
         <div className="relative">
           <Input
+            id={`${formId}-password`}
             type={showPassword ? "text" : "password"}
             required
+            disabled={loading}
             autoComplete="current-password"
             placeholder="Usa a tua palavra-passe habitual"
             value={password}
@@ -288,7 +299,8 @@ export function StudentLoginForm({
           />
           <button
             type="button"
-            tabIndex={-1}
+            aria-label={showPassword ? "Ocultar palavra-passe" : "Mostrar palavra-passe"}
+            aria-pressed={showPassword}
             onClick={() => setShowPassword(!showPassword)}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/60 transition-colors hover:text-muted-foreground"
           >
@@ -309,6 +321,8 @@ export function StudentLoginForm({
         </AnimatePresence>
       </div>
 
+      {secretaryOnly && <p className="nucleus-muted text-xs">Esqueceu-se da palavra-passe? Peça ajuda na Secretaria da UOR.</p>}
+
       <Button
         type="submit"
         className="h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-none transition-all hover:bg-primary/90"
@@ -317,7 +331,7 @@ export function StudentLoginForm({
         {loading ? (
           <span className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-            A extrair dados...
+            {secretaryOnly ? "A ler os dados da Secretaria…" : "A extrair dados..."}
           </span>
         ) : (
           <span className="flex items-center gap-2">
