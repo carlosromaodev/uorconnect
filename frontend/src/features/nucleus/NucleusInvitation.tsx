@@ -226,7 +226,7 @@ function ClaimOutcome({ context, claim, credential: existingCredential, academic
             <p className="nucleus-eyebrow">Tomada de posse aprovada</p>
           </>}
           <h1>{rejected ? "Tomada de posse recusada" : approved ? `Boas-vindas ao Núcleo, ${firstName}` : "Pedido enviado"}</h1>
-          <p className="nucleus-muted">{rejected ? claim?.reviewNote ?? "Reveja a área e a fotografia e envie de novo." : approved ? "A partir de hoje faz parte da equipa do NEIC." : "A administração vai rever a sua área e função."}</p>
+          <p className="nucleus-muted">{rejected ? claim?.reviewNote ?? "Reveja a área e a fotografia e envie de novo." : approved ? "A partir de hoje faz parte da equipa do NEIC." : "A administração vai rever o seu pedido."}</p>
         </div>
         {approved ? <dl className="nucleus-approval-data">
           <div><dt>Área</dt><dd>{area}</dd></div><div><dt>Função</dt><dd>{role}</dd></div>
@@ -269,9 +269,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   const areas = context.claimOptions.areas;
   const firstName = student.name?.trim().split(/\s+/)[0];
   const previousArea = areas.find(item => item.team === context.pendingClaim?.requestedTeam);
-  const previousFunction = previousArea?.functions.find(item => item.label === context.pendingClaim?.requestedRole);
   const [areaKey, setAreaKey] = useState(previousArea?.key ?? "");
-  const [functionKey, setFunctionKey] = useState(previousFunction?.key ?? "");
   const [section, setSection] = useState<"area" | "profile">("area");
   const [form, setForm] = useState(() => ({ ...initialProfile(student), photoUrl: context.pendingClaim?.photoUrl ?? student.avatarUrl ?? "" }));
   const [error, setError] = useState("");
@@ -283,8 +281,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const focusAfterNavigation = useRef(false);
   const area = areas.find(item => item.key === areaKey);
-  const role = area?.functions.find(item => item.key === functionKey);
-  const roleLabel = role?.label ?? "Membro";
+  const roleLabel = "Membro";
   const theme = areaTheme(areaKey);
 
   useEffect(() => {
@@ -337,7 +334,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
         githubUrl: normalizeUrl(form.githubUrl),
         websiteUrl: normalizeUrl(form.websiteUrl),
         areaKey,
-        functionKey: role ? functionKey : null,
+        functionKey: null,
       });
       onClaim(claim);
     } catch (error) {
@@ -382,24 +379,14 @@ function AppointmentForm({ context, token, academic, onClaim }: {
             const { color, Icon } = areaTheme(item.key);
             return <button key={item.key} type="button" className="nucleus-area" aria-pressed={areaKey === item.key}
               style={{ "--area-color": color, "--area-order": index } as CSSProperties}
-              onClick={() => { setAreaKey(item.key); setFunctionKey(""); }}>
+              onClick={() => setAreaKey(item.key)}>
               <span><Icon size={19} /></span>{item.label}{areaKey === item.key && <Check className="nucleus-area-check" size={14} />}
             </button>;
           })}
         </div>
         {area && <div className="nucleus-area-detail" key={area.key}>
-          <span><theme.Icon size={23} /></span><div><strong>{area.label}</strong><p>{area.description?.replace(/\.?\s*$/, ".")}{` Entra como ${roleLabel}.`}</p></div>
+          <span><theme.Icon size={23} /></span><div><strong>{area.label}</strong><p>{area.description}</p></div>
         </div>}
-        {area && area.functions.length > 0 && <details className="nucleus-details nucleus-function-optional" key={`fn-${area.key}`} open={Boolean(role)}>
-          <summary>Indicar uma função (opcional) <ChevronDown size={17} /></summary>
-          <label className="nucleus-field">Função pretendida
-            <select className="nucleus-input" value={functionKey} onChange={event => setFunctionKey(event.target.value)}>
-              <option value="">Membro (a definir pela administração)</option>
-              {area.functions.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-            </select>
-            {role && <small className="nucleus-muted">{role.description}</small>}
-          </label>
-        </details>}
         <div className="nucleus-bottom">
           <button className={`nucleus-button nucleus-primary-action nucleus-area-continue${area ? " nucleus-area-themed" : ""}`} disabled={!area || confirming} onClick={confirmArea}>
             {area && <span className="nucleus-area-continue-icon" aria-hidden="true"><theme.Icon size={18} /></span>}
