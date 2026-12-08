@@ -1187,6 +1187,52 @@ async function createUniquePublicSlug(seed?: string | null) {
   return `membro-${randomUUID().replace(/-/g, "")}`;
 }
 
+const nucleusInvitationPreviewSchema = z.object({
+  activeMembers: z.number(),
+  sample: z.array(z.object({ initials: z.string(), team: z.string() })),
+  inviter: z.object({ name: z.string(), role: z.string() }).nullable(),
+});
+
+function previewInitials(name: string) {
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
+
+/** Public, low-detail summary shown on the Nucleus invitation card: no names, only initials. */
+async function buildNucleusInvitationPreview(member: EventTeamCredentialRecord): Promise<z.infer<typeof nucleusInvitationPreviewSchema>> {
+  const activeWhere = { category: "NUCLEO", status: "ACTIVE" };
+  const [activeMembers, recent, inviterStudent, inviterMembership] = await Promise.all([
+    prisma.teamMembership.count({ where: activeWhere }),
+    prisma.teamMembership.findMany({
+      where: activeWhere,
+      select: { fullName: true, team: true },
+      orderBy: [{ verifiedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      take: 4,
+    }),
+    member.createdByStudentNumber
+      ? prisma.student.findFirst({ where: { studentNumber: member.createdByStudentNumber }, select: { name: true } })
+      : null,
+    member.createdByStudentNumber
+      ? prisma.teamMembership.findFirst({
+        where: { studentNumber: member.createdByStudentNumber, category: "NUCLEO", status: "ACTIVE" },
+        select: { fullName: true, role: true, team: true },
+      })
+      : null,
+  ]);
+  const inviterName = inviterMembership?.fullName ?? inviterStudent?.name ?? null;
+  const shortName = inviterName?.trim().split(/\s+/).filter(Boolean);
+
+  return {
+    activeMembers,
+    sample: recent.map((item) => ({ initials: previewInitials(item.fullName), team: item.team })),
+    inviter: shortName?.length
+      ? {
+        name: shortName.length > 1 ? `${shortName[0]} ${shortName[shortName.length - 1]}` : shortName[0],
+        role: inviterMembership ? `${inviterMembership.role} · ${inviterMembership.team}` : "Núcleo de Engenharia Informática",
+      }
+      : null,
+  };
+}
+
 function serializeMember(env: Env, member: EventTeamCredentialRecord) {
   const effectiveStatus = credentialEffectiveStatus(member);
   return {
@@ -3692,7 +3738,7 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
       tags: ["Team Credentials"],
       params: z.object({ token: z.string().min(8) }),
       response: {
-        200: memberResponseSchema,
+        200: memberResponseSchema.extend({ nucleusPreview: nucleusInvitationPreviewSchema.optional() }),
         410: z.object({ message: z.string() }),
         404: z.object({ message: z.string() }),
       },
@@ -3705,7 +3751,9 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
     }
     if (isCredentialInvitationExpired(member)) return sendInvitationExpired(reply);
 
-    return serializeMember(opts.env, member);
+    const serialized = serializeMember(opts.env, member);
+    if (member.category.trim().toUpperCase() !== "NUCLEO") return serialized;
+    return { ...serialized, nucleusPreview: await buildNucleusInvitationPreview(member) };
   });
 
   app.post("/invitations/:token/submit", {

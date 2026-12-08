@@ -957,7 +957,14 @@ export interface JuryLoginResponse {
   error?: string;
 }
 
+export interface NucleusInvitationPreview {
+  activeMembers: number;
+  sample: { initials: string; team: string }[];
+  inviter: { name: string; role: string } | null;
+}
+
 export interface TeamCredentialMember {
+  nucleusPreview?: NucleusInvitationPreview;
   id: number;
   teamMembershipId: number | null;
   token: string;

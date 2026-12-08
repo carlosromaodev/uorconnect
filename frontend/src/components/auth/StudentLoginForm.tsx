@@ -257,8 +257,8 @@ export function StudentLoginForm({
           inputMode={identifierType === "username" && loginMode === "uor" ? "text" : "numeric"}
           placeholder={
             identifierType === "username" && loginMode === "uor"
-              ? "Ex: petrucadas"
-              : loginMode === "isptec" ? "Ex: 20200227" : "Ex: 20243454"
+              ? secretaryOnly ? "nome.apelido" : "Ex: petrucadas"
+              : loginMode === "isptec" ? "Ex: 20200227" : secretaryOnly ? "20240000" : "Ex: 20243454"
           }
           value={studentNumber}
           maxLength={identifierType === "username" ? 40 : 12}
@@ -299,7 +299,7 @@ export function StudentLoginForm({
             required
             disabled={loading}
             autoComplete="current-password"
-            placeholder="Usa a tua palavra-passe habitual"
+            placeholder={secretaryOnly ? "A sua palavra-passe" : "Usa a tua palavra-passe habitual"}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
@@ -336,7 +336,7 @@ export function StudentLoginForm({
       </div>
       </div>
 
-      {secretaryOnly && <p className="nucleus-muted text-xs">Esqueceu-se da palavra-passe? Peça ajuda na Secretaria da UOR.</p>}
+      {secretaryOnly && <p className="nucleus-muted text-xs">Esqueceu-se da palavra-passe? Peça-a na Secretaria.</p>}
 
       <Button
         type="submit"

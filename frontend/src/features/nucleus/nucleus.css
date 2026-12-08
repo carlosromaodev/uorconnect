@@ -134,6 +134,8 @@
 .nucleus-invite-stack > span:nth-child(3) { background: #6a4c93; animation-delay: .66s; }
 .nucleus-invite-stack > span:nth-child(4) { background: #1f6f8b; animation-delay: .74s; }
 .nucleus-invite-stack > b { width: auto; border-radius: 16px; padding: 0 8px; background: #fff; color: #a8530c; font-size: 10px; font-weight: 500; animation-delay: .85s; }
+.nucleus-invite-people > span { font-size: 10.5px; font-weight: 500; letter-spacing: .02em; }
+.nucleus-invite-initials { font-size: 13px; font-weight: 500; letter-spacing: .02em; }
 .nucleus-invite-source { border-top: 1px solid #ebcbad; padding-top: 16px; }
 .nucleus-invite-source > div { display: grid; gap: 2px; }
 .nucleus-invite-source strong { color: var(--nucleus-ink); font-size: 13px; }
@@ -394,3 +396,4 @@ button.nucleus-pass-avatar { display: grid; place-items: center; cursor: pointer
   .nucleus-shell *, .nucleus-shell *::before, .nucleus-shell *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .nucleus-code span, .nucleus-waves::before, .nucleus-waves::after, .nucleus-confetti, .nucleus-curtain, .nucleus-pass-glint, .nucleus-invite-shine { display: none; }
 }
+.nucleus-approval-data > div:first-child dd { color: var(--nucleus-accent); }

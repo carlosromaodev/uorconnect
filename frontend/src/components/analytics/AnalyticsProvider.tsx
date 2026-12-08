@@ -194,7 +194,10 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const lastScrollDepth = useRef(0);
   const emittedDepths = useRef<Set<number>>(new Set());
   const pendingMarketingRef = useRef<URLSearchParams | null>(null);
-  const suppressConsentBanner = location.pathname === "/votacao-ao-vivo";
+  // The Nucleus invitation is a full-screen mobile flow; the banner would cover its primary action.
+  const suppressConsentBanner = location.pathname === "/votacao-ao-vivo"
+    || /^\/equipa\/(convite|credencial)\//.test(location.pathname)
+    || location.pathname === "/admin/login";
 
   const visitorId = useMemo(() => getCookie(VISITOR_COOKIE), [consent?.analytics]);
   const sessionId = useMemo(() => getCookie(SESSION_COOKIE), [consent?.analytics]);

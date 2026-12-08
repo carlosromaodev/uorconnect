@@ -57,7 +57,7 @@ export function NucleusHandoff({ url, admin = false, expiresAt, onContinue }: {
       await navigator.clipboard.writeText(url);
       toast.success("Link copiado.");
     } catch {
-      toast.info("Seleciona o endereço para o copiar.");
+      toast.info("Selecione o endereço para o copiar.");
     }
   };
 
@@ -67,16 +67,16 @@ export function NucleusHandoff({ url, admin = false, expiresAt, onContinue }: {
       <div className="nucleus-handoff-body">
         <div className="nucleus-handoff-copy">
           <p>{admin ? "Consola administrativa" : "Convite · tomada de posse"}</p>
-          <h1>Continua no telemóvel</h1>
-          <p className="nucleus-muted">Esta página foi feita para o ecrã do telemóvel. Aponta a câmara ao código para continuar lá.</p>
+          <h1>Continue no telemóvel</h1>
+          <p className="nucleus-muted">Esta página foi feita para o ecrã do telemóvel. Aponte a câmara ao código para continuar lá.</p>
           <ol className="nucleus-instructions">
-            <li>Abre a câmara do telemóvel</li><li>Aponta ao código QR</li><li>Toca no link que aparece</li>
+            <li>Abra a câmara do telemóvel</li><li>Aponte ao código QR</li><li>Toque no link que aparece</li>
           </ol>
         </div>
         <div className="nucleus-handoff-links">
           <div className="nucleus-handoff-card">
             <div className="nucleus-code"><NucleusQR value={url} label="Código QR para abrir esta página no telemóvel" /><span aria-hidden="true" /></div>
-            <p className="nucleus-muted">Ou escreve no navegador do telemóvel</p>
+            <p className="nucleus-muted">Ou escreva no navegador do telemóvel</p>
             <a className="nucleus-handoff-address" href={url} onClick={(event) => { event.preventDefault(); onContinue(); }}>
               {address.host}{address.pathname}
             </a>
