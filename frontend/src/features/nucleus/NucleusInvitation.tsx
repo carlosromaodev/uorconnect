@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import {
   BadgeCheck, Camera, Check, ChevronDown, CircleAlert, Clock3, Database, Download,
   FileText, Globe2, GraduationCap, ImagePlus, Landmark, Lightbulb, Megaphone, MessageSquare,
-  ScanLine, Share2, Truck, Users, Wallet, Wrench,
+  Link as ChainLink, Share2, TriangleAlert, Truck, Users, Wallet, Wrench,
 } from "lucide-react";
 import { StudentLoginForm } from "@/components/auth/StudentLoginForm";
 import { getSessionStudent, getToken, setToken, api, ApiError, isAuthError, isForbiddenError, type StudentProfile, type TeamCredentialMember, type TeamCredentialNucleusContext, type TeamCredentialPublicSubmission, type TeamMembershipClaim } from "@/lib/api";
@@ -12,6 +12,7 @@ import { readCompressedImageFileAsDataUrl } from "@/lib/project-media";
 import { downloadBlobFile } from "@/lib/student-documents";
 import { NucleusArrow, NucleusDrift, NucleusHandoff, NucleusLayout, NucleusLoader, NucleusLogo, NucleusQR, NucleusRisingLogo, NucleusWipe, nucleusName } from "./NucleusLayout";
 import { formatNucleusDay, formatNucleusMoment } from "./nucleus-format";
+import { nucleusConfetti } from "./nucleus-confetti";
 
 function greetingWord(now = new Date()) {
   const hour = (now.getUTCHours() + 1) % 24; // Luanda
@@ -75,7 +76,7 @@ function Problem({ title, description, onRetry, retryLabel = "Tentar outra conta
 }) {
   return <section className="nucleus-outcome nucleus-screen nucleus-outcome-left">
     <div className="nucleus-denied-message">
-      <span className="nucleus-symbol">{onRetry ? <CircleAlert size={24} /> : <ScanLine size={24} />}</span>
+      <span className="nucleus-symbol">{onRetry ? <TriangleAlert size={24} strokeWidth={1.7} /> : <ChainLink size={24} strokeWidth={1.7} />}</span>
       <h1>{title}</h1><p className="nucleus-muted">{description}</p>
     </div>
     <div className="nucleus-bottom">
@@ -104,7 +105,7 @@ function Pass({ name, area, role, photo, number, course, phone, email, academic,
       <p className="nucleus-eyebrow">NEIC · Área</p><h2>{area}</h2>
       {onChoosePhoto ? <button className="nucleus-pass-avatar nucleus-photo-pulse" type="button" onClick={onChoosePhoto}
         aria-label={photo ? "Alterar fotografia da credencial" : "Adicionar fotografia à credencial"}>
-        <Photo name={photo ? name : ""} url={photo} />
+        {photo ? <Photo name={name} url={photo} /> : <span className="nucleus-avatar nucleus-photo-empty"><ImagePlus size={22} /><small>Fotografia</small></span>}
       </button> : <Photo className="nucleus-pass-avatar" name={name} url={photo} />}
     </div>
     <div className="nucleus-pass-body">
@@ -126,8 +127,22 @@ function Pass({ name, area, role, photo, number, course, phone, email, academic,
 
 function Celebration() {
   return <div className="nucleus-confetti" aria-hidden="true">
-    {[5, 12, 20, 27, 36, 44, 55, 63, 72, 79, 87, 94].map((offset, index) =>
-      <i key={offset} style={{ "--confetti-x": `${offset}%`, "--confetti-order": index } as CSSProperties} />)}
+    {nucleusConfetti.map(([left, width, height, round, color, rotate, duration, delay], index) =>
+      <i key={index} style={{
+        left: `${left}%`, width, height, borderRadius: round ? "50%" : 2, background: color,
+        "--confetti-rotate": `${rotate}deg`, animationDuration: `${duration}s`, animationDelay: `${delay}s`,
+      } as CSSProperties} />)}
+  </div>;
+}
+
+function WelcomeMedal({ name, photo }: { name: string; photo?: string | null }) {
+  return <div className="nucleus-medal">
+    <svg viewBox="0 0 128 128" aria-hidden="true">
+      <circle cx="64" cy="64" r="60" className="nucleus-medal-track" />
+      <circle cx="64" cy="64" r="60" className="nucleus-medal-ring" pathLength={1} transform="rotate(-90 64 64)" />
+    </svg>
+    <Photo name={name} url={photo} className="nucleus-medal-photo" />
+    <span className="nucleus-medal-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg></span>
   </div>;
 }
 
@@ -207,7 +222,7 @@ function ClaimOutcome({ context, claim, credential: existingCredential, academic
         <div className={`nucleus-outcome-title${screen === "B11" ? " nucleus-outcome-left" : ""}`}>
           {rejected && <p className="nucleus-outcome-chip"><CircleAlert size={14} /> Pedido recusado</p>}
           {approved && <>
-            <div className="nucleus-avatar-medal nucleus-celebrate"><Photo name={name} url={claim?.photoUrl ?? student.avatarUrl} /><span><Check size={18} /></span></div>
+            <WelcomeMedal name={name} photo={credential?.photoUrl ?? claim?.photoUrl ?? student.avatarUrl} />
             <p className="nucleus-eyebrow">Tomada de posse aprovada</p>
           </>}
           <h1>{rejected ? "Tomada de posse recusada" : approved ? `Boas-vindas ao Núcleo, ${firstName}` : "Pedido enviado"}</h1>
@@ -215,7 +230,7 @@ function ClaimOutcome({ context, claim, credential: existingCredential, academic
         </div>
         {approved ? <dl className="nucleus-approval-data">
           <div><dt>Área</dt><dd>{area}</dd></div><div><dt>Função</dt><dd>{role}</dd></div>
-          {claim?.reviewedAt && <div><dt>Desde</dt><dd>{formatNucleusDay(claim.reviewedAt)}</dd></div>}
+          {(claim?.reviewedAt ?? credential?.createdAt) && <div><dt>Desde</dt><dd>{formatNucleusDay((claim?.reviewedAt ?? credential?.createdAt)!)}</dd></div>}
         </dl> : rejected ? <Pass name={name} role={role} area={area} photo={claim?.photoUrl ?? student.avatarUrl}
           number={student.studentNumber} course={student.course} phone={student.phone} email={student.email} academic={academic} declined /> :
         <div className="nucleus-summary">
@@ -230,17 +245,19 @@ function ClaimOutcome({ context, claim, credential: existingCredential, academic
         {!rejected && !approved && <div className="nucleus-notice"><MessageSquare size={15} /> Volte a abrir este convite para ver a aprovação.</div>}
       </>}
       {action && <p role="status" className="nucleus-muted">{action}</p>}
-      <div className="nucleus-bottom">
-        {screen === "B12" && <div className="nucleus-notice nucleus-approved-notice">
-          <span className="nucleus-symbol"><MessageSquare size={19} /></span>
-          <div><strong>O seu passe já está activo</strong><p>Entre na UOR Connect com a conta da Secretaria para o consultar a qualquer momento. Pode fechar esta página.</p></div>
-        </div>}
+      {screen === "B12" ? <div className="nucleus-bottom nucleus-welcome-bottom">
+        <button type="button" className="nucleus-welcome-notice" disabled={!credential} onClick={() => setShowPass(true)}>
+          <span className="nucleus-welcome-icon"><MessageSquare size={20} /><i /></span>
+          <span><strong>O seu passe já está activo</strong>
+            <span>{credential ? "Toque aqui para o ver. Também o encontra ao entrar na UOR Connect com a conta da Secretaria." : "Encontra-o ao entrar na UOR Connect com a conta da Secretaria."}</span></span>
+        </button>
+        <p>Pode fechar esta página.</p>
+      </div> : <div className="nucleus-bottom">
         {rejected && <button className="nucleus-button nucleus-primary-action" onClick={retry}>Rever e reenviar <NucleusArrow /></button>}
-        {approved && credential && !showPass && <button className="nucleus-button nucleus-primary-action" onClick={() => setShowPass(true)}>Ver o meu passe <NucleusArrow /></button>}
         <Link className={showPass ? "nucleus-button nucleus-primary-action" : "nucleus-secondary"} to={approved ? "/minha-area" : "/"}>
           {approved ? "Ir para a minha área" : "Fechar"}{showPass && <NucleusArrow />}
         </Link>
-      </div>
+      </div>}
     </section>
   </NucleusLayout>;
 }
@@ -349,7 +366,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   }
 
   const title = section === "profile" ? form.photoUrl ? "Perfil e passe" : "Falta a fotografia"
-    : firstName ? `${firstName} · ${student.studentNumber}` : student.studentNumber;
+    : <span className="nucleus-title-verified"><Check size={14} />{firstName ? `${firstName} · ${student.studentNumber}` : student.studentNumber}</span>;
 
   return <NucleusLayout screen={section === "area" ? "B09" : "B10"} title={title} step={2} accent={theme.color}
     onBack={section === "profile" && !saving ? () => changeSection("area") : undefined}>
@@ -379,8 +396,9 @@ function AppointmentForm({ context, token, academic, onClaim }: {
           {role && <small className="nucleus-muted">{role.description}</small>}
         </label>}
         <div className="nucleus-bottom">
-          <button className="nucleus-button nucleus-primary-action nucleus-area-continue" disabled={!role || confirming} onClick={confirmArea}>
-            <span>{area ? `Continuar com ${area.label}` : "Continuar para o perfil"}</span><NucleusArrow />
+          <button className={`nucleus-button nucleus-primary-action nucleus-area-continue${area ? " nucleus-area-themed" : ""}`} disabled={!role || confirming} onClick={confirmArea}>
+            {area && <span className="nucleus-area-continue-icon" aria-hidden="true"><theme.Icon size={18} /></span>}
+            <span>{area ? `Continuar com ${area.label.split(",")[0]}` : "Continuar para o perfil"}</span><NucleusArrow />
           </button>
         </div>
       </> : area && role && <form className="nucleus-flow-stack nucleus-profile-form" onSubmit={event => void submit(event)}>

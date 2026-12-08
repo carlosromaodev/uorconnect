@@ -99,7 +99,7 @@ export function NucleusHandoff({ url, admin = false, expiresAt, onContinue }: {
 export function NucleusLayout({
   children, title, step, accent, screen, header = "standard", onBack, backDisabled = false, handoff,
 }: PropsWithChildren<{
-  title?: string;
+  title?: ReactNode;
   step?: 1 | 2 | 3;
   accent?: string;
   screen: `A0${number}` | `B${number}`;
