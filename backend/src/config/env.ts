@@ -57,6 +57,8 @@ const envSchema = z.object({
   UORCONNECT_EVENT_DATE: z.string().min(2).max(120).default("Data a confirmar"),
   UORCONNECT_EVENT_LOCATION: z.string().min(2).max(160).default("Universidade Óscar Ribas"),
   UORCONNECT_INSTITUTION_NAME: z.string().min(2).max(160).default("Universidade Óscar Ribas"),
+  // Comma-separated student numbers that the Núcleo invitation treats as first-time visitors, so the whole flow can be tested.
+  NUCLEUS_TEST_STUDENT_NUMBERS: z.string().default(""),
   UORCONNECT_CERTIFICATE_AUTHORITY_TITLE: z.string().min(2).max(180).default("Vice-Reitor para os Assuntos Científicos e de Pós-Graduação"),
   UORCONNECT_CERTIFICATE_AUTHORITY_NAME: z.string().min(2).max(180).default("Prof. Doutor Eugénio de Carvalho"),
   UORCONNECT_CERTIFICATE_ORGANIZER_NAME: z.string().min(2).max(180).default("Faculdade de Ciências e Tecnologias"),

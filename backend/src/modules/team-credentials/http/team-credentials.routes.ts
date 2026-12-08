@@ -170,6 +170,12 @@ type TeamMembershipClaimRecord = {
 
 const teamMembershipStatuses = ["ACTIVE", "SUSPENDED", "REMOVED", "ALUMNI"] as const;
 const teamMembershipClaimStatuses = ["PENDING_REVIEW", "APPROVED", "REJECTED", "CANCELED"] as const;
+const NUCLEUS_TEST_REVIEW_VISIBLE_MS = 30 * 60 * 1000;
+
+function isNucleusTestStudent(list: string, studentNumber?: string | null) {
+  if (!studentNumber) return false;
+  return list.split(",").map(item => item.trim()).filter(Boolean).includes(studentNumber.trim());
+}
 const credentialStatuses = ["DRAFT", "INVITED", "ISSUED", "PROFILE_READY", "ACTIVE", "REVOKED", "DISABLED"] as const;
 const credentialPassPrintModes = ["color", "black-white"] as const;
 const credentialPassSides = ["front", "back", "both"] as const;
@@ -3866,8 +3872,9 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
       }
 
       const isBulk = params.token.startsWith("bulk_nucleo_");
+      const testMode = isNucleusTestStudent(opts.env.NUCLEUS_TEST_STUDENT_NUMBERS, studentNumber);
 
-      const [credential, student, pendingClaim] = await Promise.all([
+      const [credential, student, latestClaim] = await Promise.all([
         prisma.eventTeamCredential.findUnique({ where: { token: params.token } }),
         prisma.student.findFirst({
           where: { studentNumber },
@@ -3902,8 +3909,14 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         return reply.code(403).send({ message: "Este acesso é exclusivo para estudantes UOR validados pela secretaria." });
       }
 
+      // Test accounts only see a reviewed claim for a short while, then the invitation starts over.
+      const pendingClaim = testMode && latestClaim && latestClaim.status !== "PENDING_REVIEW"
+        && Date.now() - latestClaim.updatedAt.getTime() > NUCLEUS_TEST_REVIEW_VISIBLE_MS
+        ? null
+        : latestClaim;
+
       // For bulk tokens, check if student already has a claimed credential
-      if (isBulk) {
+      if (isBulk && !testMode) {
         const existingMembership = await prisma.teamMembership.findFirst({
           where: { studentNumber, category: "NUCLEO", status: "ACTIVE" },
           orderBy: [{ updatedAt: "desc" }],
@@ -4030,7 +4043,7 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         return reply.code(403).send({ message: "A tomada de posse exige login validado pela Secretaria." });
       }
 
-      if (existingApproved?.credentialId) {
+      if (existingApproved?.credentialId && !isNucleusTestStudent(opts.env.NUCLEUS_TEST_STUDENT_NUMBERS, studentNumber)) {
         return reply.code(409).send({ message: "Já existe uma tomada de posse aprovada para este estudante." });
       }
 
