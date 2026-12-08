@@ -13,7 +13,8 @@ export function useMemorial() {
 }
 
 const numberFormat = new Intl.NumberFormat("pt-PT");
-export const fmt = (value: number) => numberFormat.format(value);
+/** Thousands with a thin space, as in the design ("2 140"), also for four-digit numbers. */
+export const fmt = (value: number) => (Math.abs(value) >= 1000 ? String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") : numberFormat.format(value));
 export const pct = (value: number, digits = 1) => `${(value * 100).toLocaleString("pt-PT", { maximumFractionDigits: digits, minimumFractionDigits: value > 0 && value < 0.1 ? digits : 0 })}%`;
 export const share = (part: number, whole: number) => (whole ? part / whole : 0);
 
