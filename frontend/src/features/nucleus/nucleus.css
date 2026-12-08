@@ -493,3 +493,20 @@ button.nucleus-pass-avatar { display: grid; place-items: center; cursor: pointer
   .nucleus-wipe *, .nucleus-rise * { animation: none !important; }
 }
 .nucleus-approval-data > div:first-child dd { color: color-mix(in srgb, var(--nucleus-accent) 80%, #000); }
+
+/* Closed <details> content must not take part in layout: WebKit still counts
+   its overflow in the scroll height, leaving a long empty area below the form. */
+.nucleus-details:not([open]) > :not(summary) { display: none; }
+
+/* Controls grow a little with the screen so they keep their proportion on
+   large phones and tablets (base sizes are tuned for a 375×667 screen). */
+.nucleus-shell {
+  --nucleus-control-h: clamp(48px, 6.6svh, 58px);
+  --nucleus-primary-h: clamp(53px, 7.4svh, 64px);
+  --nucleus-action-icon: clamp(38px, 5.4svh, 46px);
+  --nucleus-control-font: clamp(14px, 1.95svh, 16px);
+}
+.nucleus-button, .nucleus-secondary { min-height: var(--nucleus-control-h); font-size: var(--nucleus-control-font); }
+.nucleus-primary-action { min-height: var(--nucleus-primary-h); }
+.nucleus-action-icon { width: var(--nucleus-action-icon); height: var(--nucleus-action-icon); border-radius: calc(var(--nucleus-action-icon) * .32); }
+.nucleus-input { min-height: var(--nucleus-control-h); }
