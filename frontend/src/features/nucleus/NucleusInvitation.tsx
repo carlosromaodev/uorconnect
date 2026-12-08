@@ -10,7 +10,7 @@ import { StudentLoginForm } from "@/components/auth/StudentLoginForm";
 import { getSessionStudent, getToken, setToken, api, ApiError, isAuthError, isForbiddenError, type StudentProfile, type TeamCredentialMember, type TeamCredentialNucleusContext, type TeamCredentialPublicSubmission, type TeamMembershipClaim } from "@/lib/api";
 import { readCompressedImageFileAsDataUrl } from "@/lib/project-media";
 import { downloadBlobFile } from "@/lib/student-documents";
-import { NucleusArrow, NucleusHandoff, NucleusLayout, NucleusLoader, NucleusLogo, NucleusQR, nucleusName } from "./NucleusLayout";
+import { NucleusArrow, NucleusDrift, NucleusHandoff, NucleusLayout, NucleusLoader, NucleusLogo, NucleusQR, NucleusRisingLogo, NucleusWipe, nucleusName } from "./NucleusLayout";
 import { formatNucleusDay, formatNucleusMoment } from "./nucleus-format";
 
 function greetingWord(now = new Date()) {
@@ -33,6 +33,8 @@ const areaThemes = {
   PROTOCOLO: { color: "#665578", Icon: BadgeCheck },
   APOIO_OPERACIONAL: { color: "#4c7150", Icon: Wrench },
 };
+
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function areaTheme(key?: string) {
   return areaThemes[key as keyof typeof areaThemes] ?? { color: "#a8530c", Icon: Users };
@@ -258,6 +260,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [readingPhoto, setReadingPhoto] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -326,6 +329,18 @@ function AppointmentForm({ context, token, academic, onClaim }: {
     }
   }
 
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = window.setTimeout(() => { changeSection("profile"); setConfirming(false); }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [confirming]);
+
+  function confirmArea() {
+    if (!role || confirming) return;
+    if (prefersReducedMotion()) changeSection("profile");
+    else setConfirming(true);
+  }
+
   function changeSection(next: "area" | "profile") {
     focusAfterNavigation.current = true;
     setSection(next);
@@ -364,7 +379,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
           {role && <small className="nucleus-muted">{role.description}</small>}
         </label>}
         <div className="nucleus-bottom">
-          <button className="nucleus-button nucleus-primary-action nucleus-area-continue" disabled={!role} onClick={() => changeSection("profile")}>
+          <button className="nucleus-button nucleus-primary-action nucleus-area-continue" disabled={!role || confirming} onClick={confirmArea}>
             <span>{area ? `Continuar com ${area.label}` : "Continuar para o perfil"}</span><NucleusArrow />
           </button>
         </div>
@@ -411,6 +426,10 @@ function AppointmentForm({ context, token, academic, onClaim }: {
         </div>
       </form>}
     </section>
+    {confirming && area && <NucleusWipe color={theme.color} className="nucleus-wipe-confirm">
+      <span className="nucleus-confirm-icon"><theme.Icon size={36} /><span><Check size={15} strokeWidth={2.6} /></span></span>
+      <span className="nucleus-confirm-copy"><span>Área confirmada</span><strong>{area.label}</strong></span>
+    </NucleusWipe>}
   </NucleusLayout>;
 }
 
@@ -425,6 +444,8 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
   const [authenticating, setAuthenticating] = useState(false);
   const [error, setError] = useState("");
   const [greeting, setGreeting] = useState(false);
+  const [wipe, setWipe] = useState(false);
+  const [wipeReady, setWipeReady] = useState(false);
   const [claim, setClaim] = useState<TeamMembershipClaim | null>(null);
   const [academic, setAcademic] = useState<AcademicDetails | null>(() => getSessionStudent());
 
@@ -460,12 +481,21 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
     return () => { active = false; };
   }, [currentStudentNumber, hasAcademicDetails]);
 
+  const holdingWipe = wipe && !wipeReady;
   useEffect(() => {
-    if (!greeting) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setGreeting(false), reduced ? 80 : 1780);
+    if (!wipe) return;
+    const timer = window.setTimeout(() => setWipeReady(true), 900);
     return () => window.clearTimeout(timer);
-  }, [greeting]);
+  }, [wipe]);
+  useEffect(() => {
+    if (wipe && wipeReady && (context || error || !signedIn)) { setWipe(false); setWipeReady(false); }
+  }, [wipe, wipeReady, context, error, signedIn]);
+
+  useEffect(() => {
+    if (!greeting || holdingWipe) return;
+    const timer = window.setTimeout(() => setGreeting(false), prefersReducedMotion() ? 80 : 3300);
+    return () => window.clearTimeout(timer);
+  }, [greeting, holdingWipe]);
 
   const preview = member.nucleusPreview;
   const extraMembers = preview ? preview.activeMembers - preview.sample.length : 0;
@@ -477,6 +507,8 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
     setSignedIn(false);
   };
 
+  const overlay = wipe ? <NucleusWipe><NucleusLogo /></NucleusWipe> : null;
+  const content = (() => {
   if (error) return <NucleusLayout screen="B15"><Problem title="Não foi possível validar o acesso" description={error || "Entre de novo com a conta da Secretaria, escolha a área e aguarde a validação."} onRetry={clearSession} /></NucleusLayout>;
   if (!accepted) return <NucleusLayout screen="B02" title={member.invitationExpiresAt ? `Válido até ${formatNucleusDay(member.invitationExpiresAt)}` : undefined} handoff={desktop}>
     <section className="nucleus-flow-stack nucleus-screen">
@@ -513,13 +545,14 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
       </div>
     </section>
   </NucleusLayout>;
-  if (!signedIn) return <NucleusLayout screen={loginNotice ? "B07" : "B03"} title="Convite NEIC" step={1} handoff={desktop}
+  if (!signedIn || holdingWipe) return <NucleusLayout screen={loginNotice ? "B07" : "B03"} title="Convite NEIC" step={1} handoff={desktop}
     onBack={() => setAccepted(false)} backDisabled={authenticating}>
     <section className="nucleus-flow-stack nucleus-auth nucleus-screen">
       <div className="nucleus-heading"><h1>Entre com a conta da Secretaria</h1><p>Usamos os seus dados da Secretaria para criar o passe do Núcleo.</p></div>
       {loginNotice && <p role="alert" className="nucleus-message">{loginNotice}</p>}
       <StudentLoginForm compact secretaryOnly submitLabel="Verificar identidade" onBusyChange={setAuthenticating} onSuccess={student => {
         setAuthenticating(false);
+        if (!prefersReducedMotion()) setWipe(true);
         setAcademic(student ?? null); setLoginNotice(""); setSignedIn(true);
       }} />
     </section>
@@ -527,9 +560,9 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
   if (!context) return <NucleusLayout screen="B04" title="Convite NEIC" step={1} handoff={desktop}><NucleusLoader title="A validar a sua identidade" subtitle="A consultar os dados da Secretaria" /></NucleusLayout>;
   const years = academic?.studentNumber === context.student.studentNumber ? academic : null;
   if (greeting) return <NucleusLayout screen="B08" header="centered" handoff={desktop}>
+    <NucleusDrift className="nucleus-greeting-drift" />
+    <NucleusRisingLogo />
     <section className="nucleus-greeting nucleus-screen" role="status">
-      <div className="nucleus-curtain" aria-hidden="true"><NucleusLogo light /></div>
-      <span className="nucleus-greeting-glow" aria-hidden="true" />
       <p>{greetingWord()},</p>
       <h1 aria-label={context.student.name || "Identidade confirmada"}>
         {(context.student.name?.trim() || "Identidade confirmada").split(/\s+/).map((word, wordIndex) =>
@@ -541,7 +574,7 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
         {years?.curricularYear && <span className="nucleus-greeting-year">{formatCurricularYear(years.curricularYear)}</span>}
         <span>{context.student.studentNumber}</span>
       </div>
-      <ul><li><Check size={17} /> Conta da Secretaria confirmada</li><li><Check size={17} /> Curso e ano lidos</li><li><span className="nucleus-spinner" /> A preparar a tomada de posse</li></ul>
+      <ul><li><span className="nucleus-check-badge"><Check size={13} strokeWidth={2.6} /></span> Conta da Secretaria confirmada</li><li><span className="nucleus-check-badge"><Check size={13} strokeWidth={2.6} /></span> Curso e ano lidos</li><li><span className="nucleus-spinner" /> A preparar a tomada de posse</li></ul>
     </section>
   </NucleusLayout>;
   if ((claim && claim.status !== "CANCELED") || context.claimedCredential) {
@@ -551,22 +584,26 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
     setClaim(registered);
     window.scrollTo({ top: 0, behavior: "instant" });
   }} />;
+  })();
+  return <>{content}{overlay}</>;
 }
 
 function InvitationEntry({ token }: { token: string }) {
-  const [intro, setIntro] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [intro, setIntro] = useState<"play" | "leave" | "done">(() => prefersReducedMotion() ? "done" : "play");
   const invitation = useQuery({
     queryKey: ["team-invitation", token], queryFn: () => api.teamCredentials.invitation(token), retry: false,
     refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setIntro(false), 1330);
+    if (intro === "done") return;
+    const timer = window.setTimeout(() => setIntro(intro === "play" ? "leave" : "done"), intro === "play" ? 2100 : 320);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [intro]);
 
-  if (invitation.isPending || (invitation.isError && invitation.isFetching) || (intro && invitation.data?.category === "NUCLEO")) {
-    return <NucleusLayout screen="B01" header="hidden"><NucleusLoader label="Convite" title="A abrir o seu convite" subtitle="Só um instante" /></NucleusLayout>;
+  if (invitation.isPending || (invitation.isError && invitation.isFetching) || (intro !== "done" && invitation.data?.category === "NUCLEO")) {
+    return <NucleusLayout screen="B01" header="hidden"><NucleusLoader label="Convite" title="A abrir o seu convite" subtitle="Só um instante"
+      leaving={intro === "leave" && Boolean(invitation.data)} /></NucleusLayout>;
   }
   if (invitation.isError) {
     const unavailable = invitation.error instanceof ApiError && (

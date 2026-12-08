@@ -1,9 +1,11 @@
-import { useEffect, useRef, type CSSProperties, type PropsWithChildren, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PropsWithChildren, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Clock3, Link2, Smartphone } from "lucide-react";
 import QRCode from "qrcode";
 import { toast } from "@/components/ui/sonner";
 import { formatNucleusDay } from "./nucleus-format";
+import { nucleusLogoPaths } from "./nucleus-logo-paths";
 import "./nucleus.css";
 
 export const nucleusName = "Núcleo de Engenharia Informática e Comunicações";
@@ -139,11 +141,19 @@ export function NucleusLayout({
   );
 }
 
-export function NucleusLoader({ title, subtitle, label }: { title: string; subtitle?: string; label?: string }) {
+export function NucleusAnimatedLogo() {
   return (
-    <div className="nucleus-loading" role="status">
+    <svg className="nucleus-intro-logo" viewBox="0 0 1839 933" role="img" aria-label="UOR Connect">
+      {nucleusLogoPaths.map(path => <path key={path.part} className={`nucleus-intro-${path.part}`} d={path.d} fill={path.fill} fillRule="evenodd" />)}
+    </svg>
+  );
+}
+
+export function NucleusLoader({ title, subtitle, label, leaving = false }: { title: string; subtitle?: string; label?: string; leaving?: boolean }) {
+  return (
+    <div className={`nucleus-loading${label ? " nucleus-intro" : ""}${leaving ? " nucleus-leaving" : ""}`} role="status">
       <div className="nucleus-intro-body">
-        {label ? <div className="nucleus-waves"><NucleusLogo /></div> : <span className="nucleus-spinner" />}
+        {label ? <NucleusAnimatedLogo /> : <span className="nucleus-spinner" />}
         <div className="nucleus-intro-copy">
           {label && <p className="nucleus-eyebrow">{label}</p>}
           <h1>{title}</h1>
@@ -156,4 +166,40 @@ export function NucleusLoader({ title, subtitle, label }: { title: string; subti
       </div>
     </div>
   );
+}
+
+/** Drifting colour fields used behind the transition overlays and the greeting (B07/B08/B09 prototype). */
+export function NucleusDrift({ className = "" }: { className?: string }) {
+  return <span className={`nucleus-drift ${className}`} aria-hidden="true"><i /><i /><i /></span>;
+}
+
+/**
+ * Circle wipe from the main action (prototype B07 → B08 and B09 → B10): a solid circle grows from the button,
+ * a soft radial circle follows it, then the drifting fields and the overlay content fade in.
+ */
+export function NucleusWipe({ color, children, className = "" }: PropsWithChildren<{ color?: string; className?: string }>) {
+  const [scale] = useState(() => Math.ceil(Math.hypot(window.innerWidth / 2, window.innerHeight) / 30) + 2);
+  const style = { "--wipe-scale": scale, ...(color ? { "--wipe-color": color } : {}) } as CSSProperties;
+  return createPortal(
+    <div className={`nucleus-wipe${color ? " nucleus-wipe-area" : ""} ${className}`} style={style} aria-hidden="true">
+      <span className="nucleus-wipe-flash" />
+      <span className="nucleus-wipe-circle" />
+      <NucleusDrift className="nucleus-wipe-drift" />
+      <div className="nucleus-wipe-content">{children}</div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Centred logo that rises into the header position, as in the prototype greeting (B08). */
+export function NucleusRisingLogo() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const layer = ref.current;
+    const target = layer?.closest(".nucleus-shell")?.querySelector<HTMLElement>(".nucleus-header .nucleus-logo");
+    if (!layer || !target) return;
+    const rect = target.getBoundingClientRect();
+    layer.style.setProperty("--rise", `${Math.round(rect.top + rect.height / 2 - window.innerHeight / 2)}px`);
+  }, []);
+  return <div className="nucleus-rise" ref={ref} aria-hidden="true"><NucleusLogo /></div>;
 }

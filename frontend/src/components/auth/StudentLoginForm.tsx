@@ -79,6 +79,7 @@ export function StudentLoginForm({
   const [studentNumber, setStudentNumber] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ number?: string; password?: string }>({});
@@ -133,7 +134,8 @@ export function StudentLoginForm({
 
       if (result.success && result.token) {
         setToken(result.token);
-        toast.success("Sessão iniciada com sucesso.");
+        if (secretaryOnly) setVerified(true);
+        else toast.success("Sessão iniciada com sucesso.");
         onSuccess?.(result.student ?? null);
       } else {
         setError(result.error || "Credenciais inválidas.");
@@ -351,7 +353,7 @@ export function StudentLoginForm({
             A extrair dados...
           </span>
         ) : secretaryOnly ? (
-          <>{academicSubmitLabel}<span className="nucleus-action-icon"><ArrowRight size={17} /></span></>
+          <>{verified ? "A verificar…" : academicSubmitLabel}<span className={`nucleus-action-icon${verified ? " nucleus-action-shift" : ""}`}><ArrowRight size={17} /></span></>
         ) : (
           <span className="flex items-center gap-2">
             <Lock className="h-4 w-4" />
