@@ -3797,6 +3797,9 @@ function withDefaultTeamCredentialPassOptions(
 }
 
 export const api = {
+  memorial: {
+    get: () => request<import("@/features/memorial/memorial-types").Memorial>("/memorial", { retry: 2 } as RequestInit),
+  },
   health: () => request<{ status: string }>("/health"),
 
   media: {

@@ -6,6 +6,7 @@ import { submissionRoutes } from "../../modules/submission/http/submission.route
 import { agendaRoutes } from "../../modules/agenda/http/agenda.routes";
 import { speakerRoutes } from "../../modules/speaker/http/speaker.routes";
 import { statsRoutes } from "../../modules/stats/http/stats.routes";
+import { memorialRoutes } from "../../modules/memorial/http/memorial.routes";
 import { authRoutes } from "../../modules/auth/http/auth.routes";
 import { interactionsRoutes } from "../../modules/interactions/http/interactions.routes";
 import { faqRoutes } from "../../modules/faq/http/faq.routes";
@@ -93,6 +94,7 @@ export function registerRoutes(app: FastifyInstance, env: Env, deps?: AppDepende
   app.register(agendaRoutes, { prefix: "/agenda", env });
   app.register(speakerRoutes, { prefix: "/speakers", env });
   app.register(statsRoutes, { prefix: "/stats" });
+  app.register(memorialRoutes, { prefix: "/memorial", env });
   app.register(interactionsRoutes, { prefix: "/interactions", env });
   app.register(faqRoutes, { prefix: "/faq", env });
   app.register(guideRoutes, { prefix: "/guide", env });

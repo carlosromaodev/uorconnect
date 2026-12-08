@@ -8,7 +8,7 @@ import { PortalLoginPage } from "@/portal/pages/PortalLoginPage";
 export default function Login() {
   const location = useLocation();
   const redirectCandidate = new URLSearchParams(location.search).get("redirect");
-  const redirectTo = getSafeRedirectPath(redirectCandidate, "/projetos");
+  const redirectTo = getSafeRedirectPath(redirectCandidate, "/inicio");
   const referralCode = useMemo(
     () => getPassportReferralCodeFromPath(redirectTo),
     [redirectTo],

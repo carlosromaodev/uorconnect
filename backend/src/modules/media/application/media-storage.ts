@@ -267,6 +267,22 @@ export async function resolveStoredMediaFile(env: Env, publicPath: string) {
   };
 }
 
+/** True when a stored media URL still has its file on disk; URLs that are not ours are assumed to work. */
+export async function storedMediaExists(env: Env, url?: string | null) {
+  if (!url) return false;
+  const relative = storedMediaRelativePath(url);
+  if (!relative) return /^https?:\/\//i.test(url) || url.startsWith("/");
+  const root = mediaRoot(env);
+  const filePath = path.resolve(root, relative);
+  try {
+    assertInsideRoot(root, filePath);
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getMediaStoragePolicy(env: Env): MediaStoragePolicy {
   return {
     imageMimeTypes: [...IMAGE_MIME_TYPES],

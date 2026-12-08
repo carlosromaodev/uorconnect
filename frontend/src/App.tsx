@@ -10,42 +10,28 @@ import {
 } from "@/lib/runtime-hosts";
 
 const queryClient = new QueryClient();
+
+/** The event is over: its public pages became the memorial. */
+const MEMORIAL_PATHS = ["/inicio", "/descobrir", "/projetos", "/projetos/:id", "/numeros", "/premios", "/galeria"];
+const RETIRED_EVENT_PATHS = [
+  "/agenda", "/submeter", "/cursos", "/cursos/*", "/regras", "/sobre", "/palestrantes", "/faq", "/guia", "/ao-vivo",
+  "/votacao-ao-vivo", "/votacoes/*", "/minha-area", "/completar-perfil", "/submissoes/:id", "/desafio/*", "/desafios",
+  "/desafios/*", "/formadores/*",
+];
 const LazyAnalyticsProvider = lazy(() =>
   import("./components/analytics/AnalyticsProvider").then((module) => ({ default: module.AnalyticsProvider })),
 );
-const Navbar = lazy(() => import("./components/Navbar"));
-const Footer = lazy(() => import("./components/Footer"));
 
-const Index = lazy(() => import("./pages/Index"));
-const Agenda = lazy(() => import("./pages/Agenda"));
-const Submeter = lazy(() => import("./pages/Submeter"));
-const Projetos = lazy(() => import("./pages/Projetos"));
-const ProjetoDetalhe = lazy(() => import("./pages/ProjetoDetalhe"));
-const Cursos = lazy(() => import("./pages/Cursos"));
-const CursoInscricao = lazy(() => import("./pages/CursoInscricao"));
-const CourseEnrollmentReceipt = lazy(() => import("./pages/CourseEnrollmentReceipt"));
-const Regras = lazy(() => import("./pages/Regras"));
-const Sobre = lazy(() => import("./pages/Sobre"));
-const Palestrantes = lazy(() => import("./pages/Palestrantes"));
-const FAQ = lazy(() => import("./pages/FAQ"));
-const Guia = lazy(() => import("./pages/Guia"));
-const EventoAoVivo = lazy(() => import("./pages/EventoAoVivo"));
-const VotacaoAoVivo = lazy(() => import("./pages/VotacaoAoVivo"));
+const MemorialApp = lazy(() => import("./features/memorial/MemorialApp"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Admin = lazy(() => import("./pages/Admin"));
 const AdminLoginPage = lazy(() => import("./pages/AdminLoginPage"));
 const Login = lazy(() => import("./pages/Login"));
 const SaasShowcase = lazy(() => import("./pages/SaasShowcase"));
-const MinhaArea = lazy(() => import("./pages/MinhaArea"));
-const SubmissionReceipt = lazy(() => import("./pages/SubmissionReceipt"));
 const PublicValidation = lazy(() => import("./pages/PublicValidation"));
 const TeamInvitation = lazy(() => import("./pages/TeamInvitation"));
 const TeamCredentialInvitation = lazy(() => import("./features/nucleus/NucleusInvitation"));
 const TeamMemberProfile = lazy(() => import("./pages/TeamMemberProfile"));
-const CompletarPerfil = lazy(() => import("./pages/CompletarPerfil"));
-const PassportReferralInvite = lazy(() => import("./pages/PassportReferralInvite"));
-const FormadorCadastro = lazy(() => import("./pages/FormadorCadastro"));
-const FormadorPainel = lazy(() => import("./pages/FormadorPainel"));
 const ProductGateway = lazy(() => import("./pages/ProductGateway"));
 const UorStudentApp = lazy(() => import("./features/uor-student/UorStudentApp"));
 const UorStudentLogin = lazy(() => import("./features/uor-student/UorStudentLogin"));
@@ -63,14 +49,6 @@ function RouteFallback() {
       </div>
     </div>
   );
-}
-
-function ChromeFallback({ position = "top" }: { position?: "top" | "bottom" }) {
-  if (position === "bottom") {
-    return <div className="h-6" aria-hidden="true" />;
-  }
-
-  return <div className="h-[72px]" aria-hidden="true" />;
 }
 
 function AnalyticsShell({ children }: { children: ReactNode }) {
@@ -149,33 +127,11 @@ function AdminAppRedirect() {
 }
 
 const AppContent = () => {
-  const location = useLocation();
   const hostname = typeof window !== "undefined" ? window.location.hostname : "";
   const adminAppHost = isAdminAppHost(hostname);
   const saasShowcaseHost = isSaasShowcaseHost(hostname);
-  const isSaas = saasShowcaseHost || location.pathname.startsWith("/plataforma");
-  const adminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
-  const liveDisplayRoute = location.pathname === "/votacao-ao-vivo" || location.pathname === "/votacoes/ao-vivo";
-  const passportInviteRoute = location.pathname.startsWith("/desafio/convite/");
-  const studentProductRoute =
-    location.pathname === "/estudante-login" ||
-    location.pathname === "/estudante" ||
-    location.pathname.startsWith("/estudante/");
-  const showChrome =
-    !adminAppHost &&
-    !adminRoute &&
-    !isSaas &&
-    !liveDisplayRoute &&
-    !passportInviteRoute &&
-    !studentProductRoute;
-
   return (
     <div className="uor-app-shell flex min-h-screen flex-col">
-      {showChrome ? (
-        <Suspense fallback={<ChromeFallback />}>
-          <Navbar />
-        </Suspense>
-      ) : null}
       <main className="flex-1">
         <Suspense fallback={<RouteFallback />}>
           <Routes>
@@ -187,46 +143,25 @@ const AppContent = () => {
               </>
             ) : (
               <>
-                <Route path="/" element={saasShowcaseHost ? <SaasShowcase /> : <Index />} />
+                <Route path="/" element={saasShowcaseHost ? <SaasShowcase /> : <MemorialApp />} />
+                {MEMORIAL_PATHS.map((path) => <Route key={path} path={path} element={<MemorialApp />} />)}
+                {RETIRED_EVENT_PATHS.map((path) => <Route key={path} path={path} element={<Navigate to="/inicio" replace />} />)}
+                <Route path="/projeto/:slug" element={<Navigate to="/projetos" replace />} />
 
-                <Route path="/agenda" element={<Agenda />} />
-                <Route path="/submeter" element={<Submeter />} />
-                <Route path="/projetos" element={<Projetos />} />
-                <Route path="/projeto/:slug" element={<ProjetoDetalhe />} />
-                <Route path="/cursos" element={<Cursos />} />
-                <Route path="/cursos/:id/inscricao" element={<CursoInscricao />} />
-                <Route path="/cursos/inscricoes/:id" element={<CourseEnrollmentReceipt />} />
-                <Route path="/regras" element={<Regras />} />
-                <Route path="/sobre" element={<Sobre />} />
-                <Route path="/palestrantes" element={<Palestrantes />} />
-                <Route path="/faq" element={<FAQ />} />
-                <Route path="/guia" element={<Guia />} />
-                <Route path="/ao-vivo" element={<EventoAoVivo />} />
-                <Route path="/votacao-ao-vivo" element={<VotacaoAoVivo />} />
-                <Route path="/votacoes/ao-vivo" element={<VotacaoAoVivo />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/admin/login" element={<AdminLoginPage />} />
                 <Route path="/admin" element={<Admin />} />
-                <Route path="/minha-area" element={<MinhaArea />} />
-                <Route path="/completar-perfil" element={<CompletarPerfil />} />
-                <Route path="/submissoes/:id" element={<SubmissionReceipt />} />
                 <Route path="/equipa/credencial/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/convite/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/perfil/:slug" element={<TeamMemberProfile />} />
                 <Route path="/equipa/:token" element={<TeamInvitation />} />
                 <Route path="/validar/:token" element={<PublicValidation />} />
-                <Route path="/desafio/convite/:code" element={<PassportReferralInvite />} />
-                <Route path="/formadores/cadastro" element={<FormadorCadastro />} />
-                <Route path="/formadores/painel" element={<FormadorPainel />} />
                 <Route path="/estudante-login" element={<UorStudentLogin />} />
                 <Route path="/estudante/*" element={<UorStudentApp />} />
                 <Route path="/eventos" element={<ProductGateway product="events" />} />
                 <Route path="/eventos/*" element={<ProductGateway product="events" />} />
                 <Route path="/direcao" element={<ProductGateway product="direction" />} />
                 <Route path="/direcao/*" element={<ProductGateway product="direction" />} />
-
-                <Route path="/desafios" element={<Navigate to="/minha-area?tab=desafio" replace />} />
-                <Route path="/desafios/*" element={<Navigate to="/minha-area?tab=desafio" replace />} />
 
                 <Route path="/plataforma" element={<SaasShowcaseRedirect />} />
                 <Route path="/plataforma/*" element={<SaasShowcaseRedirect />} />
@@ -236,16 +171,6 @@ const AppContent = () => {
           </Routes>
         </Suspense>
       </main>
-      {showChrome ? (
-        <Suspense fallback={null}>
-
-        </Suspense>
-      ) : null}
-      {showChrome ? (
-        <Suspense fallback={<ChromeFallback position="bottom" />}>
-          <Footer />
-        </Suspense>
-      ) : null}
     </div>
   );
 };
