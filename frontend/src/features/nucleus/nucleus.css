@@ -6,6 +6,11 @@
 }
 
 .uor-app-shell:has(> main .nucleus-shell) > :not(main) { display: none; }
+/* Paint the whole page (iOS overscroll and the area behind the browser bars) with the Núcleo paper colour. */
+html:has(.nucleus-shell), html:has(.nucleus-shell) body { background: #f7f4ef; padding-bottom: 0; }
+.uor-app-shell:has(> main .nucleus-shell) { min-height: 100dvh; padding-bottom: 0; background: #f7f4ef; }
+.uor-app-shell:has(> main .nucleus-shell) > main { display: flex; flex-direction: column; padding: 0; margin: 0; }
+.uor-app-shell:has(> main .nucleus-shell) > main > * { flex: 1; }
 
 .nucleus-shell {
   --nucleus-ink: #14171c;

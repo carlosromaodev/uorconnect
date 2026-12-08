@@ -96,6 +96,17 @@ export function NucleusHandoff({ url, admin = false, expiresAt, onContinue }: {
   );
 }
 
+/** Match the browser bars (iOS status bar, Android toolbar) to the Núcleo background instead of the portal orange. */
+function useNucleusThemeColor() {
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const previous = meta.content;
+    meta.content = "#f7f4ef";
+    return () => { meta.content = previous; };
+  }, []);
+}
+
 export function NucleusLayout({
   children, title, step, accent, screen, header = "standard", onBack, backDisabled = false, handoff,
 }: PropsWithChildren<{
@@ -109,6 +120,7 @@ export function NucleusLayout({
   handoff?: ReactNode;
 }>) {
   const steps = ["Identidade", "Tomada de posse", "Aprovação"];
+  useNucleusThemeColor();
   const mobile = useRef<HTMLDivElement>(null);
   const canHandoff = Boolean(handoff);
   const previousHandoff = useRef(canHandoff);
