@@ -115,7 +115,7 @@ function formatDate(value: string) {
 
 const ease: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-export default function TeamCredentialInvitation() {
+export default function TeamCredentialInvitation({ initialMember }: { initialMember?: TeamCredentialMember } = {}) {
   const { token = "" } = useParams();
   const [member, setMember] = useState<TeamCredentialMember | null>(null);
   const [form, setForm] = useState<CredentialForm>(emptyForm);
@@ -149,7 +149,7 @@ export default function TeamCredentialInvitation() {
     setLoading(true);
     setError(null);
 
-    api.teamCredentials.invitation(token)
+    (initialMember ? Promise.resolve(initialMember) : api.teamCredentials.invitation(token))
       .then((payload) => {
         if (!active) return;
         setMember(payload);
@@ -185,7 +185,7 @@ export default function TeamCredentialInvitation() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [initialMember, token]);
 
   const isExpositor = member?.category === "EXPOSITOR";
   // Once logged in, fetch the operational context for Nucleus possession or exhibitor credential.
