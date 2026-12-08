@@ -203,7 +203,7 @@ function IntroScreen({ memorial }: { memorial: Memorial }) {
   const wall = useMemo(() => {
     const byKey = new Map(memorial.photos.map((photo) => [photo.key, photo]));
     const list = INTRO_WALL.map((key) => byKey.get(key)).filter((photo): photo is MemorialPhoto => Boolean(photo));
-    return [...list, ...list.slice(0, 12)];
+    return [...list, ...list, ...list].slice(0, 60);
   }, [memorial.photos]);
   const up = (delay: number) => ({ animation: `mUp .6s ${delay}s cubic-bezier(.2,.7,.2,1) both` });
 

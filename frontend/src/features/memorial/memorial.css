@@ -82,13 +82,13 @@ html:has(.memorial-shell[data-tone="dark"]), html:has(.memorial-shell[data-tone=
 
 /* M01 Intro */
 .m-intro { position: relative; min-height: 100dvh; background: #14171c; color: #fff; overflow: hidden; }
-.m-intro-wall { position: absolute; inset: 0; overflow: hidden; }
-.m-intro-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); grid-auto-rows: 150px; gap: 8px; padding: 8px; transform: rotate(-8deg) scale(1.25); opacity: .55; animation: mPan 26s linear infinite alternate; }
+.m-intro-wall { position: fixed; inset: 0; overflow: hidden; background: #14171c; }
+.m-intro-grid { position: absolute; inset: -20% -25%; display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); grid-auto-rows: 150px; gap: 8px; padding: 8px; transform: rotate(-8deg) scale(1.25); opacity: .55; animation: mPan 26s linear infinite alternate; }
 .m-intro-grid > div { position: relative; border-radius: 18px; overflow: hidden; background: #2a2f36; }
 .m-intro-grid > div:nth-child(4n+2) { background: #B9653F; }
 .m-intro-grid > div:nth-child(4n+3) { background: #D8784A; }
 .m-intro-grid > div:nth-child(4n) { background: #2f3a33; }
-.m-intro-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,#14171c33 0%,#14171ccc 55%,#14171c 85%); }
+.m-intro-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,#14171c40 0%,#14171cb3 50%,#14171ce0 100%); }
 .m-intro-body { position: relative; z-index: 1; width: var(--col); margin: 0 auto; min-height: 100dvh; padding: max(56px, calc(env(safe-area-inset-top) + 48px)) 28px max(40px, calc(env(safe-area-inset-bottom) + 24px)); display: flex; flex-direction: column; }
 .m-intro-body > img { height: 24px; align-self: flex-start; animation: mUp .6s .1s var(--ease) both; }
 .m-intro-copy { margin-top: auto; padding-top: 40px; display: flex; flex-direction: column; gap: 16px; }
