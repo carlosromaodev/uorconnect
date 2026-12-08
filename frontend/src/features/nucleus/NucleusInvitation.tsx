@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState, type CSSProperties, type FormEvent }
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
-  BadgeCheck, Camera, Check, ChevronDown, CircleAlert, Clock3, Database, Download,
+  Award, BadgeCheck, Camera, Check, ChevronDown, CircleAlert, Clock3, Database, Download,
   FileText, Globe2, GraduationCap, ImagePlus, Landmark, Lightbulb, Megaphone, MessageSquare,
   Link as ChainLink, Share2, TriangleAlert, Truck, Users, Wallet, Wrench,
 } from "lucide-react";
@@ -22,16 +22,16 @@ function greetingWord(now = new Date()) {
 const LegacyInvitation = lazy(() => import("@/pages/TeamCredentialInvitation"));
 
 const areaThemes = {
-  PRESIDENCIA_GOVERNANCA: { color: "#4a4e69", Icon: Landmark },
   SECRETARIA_GERAL: { color: "#3e5c76", Icon: FileText },
-  TESOURARIA_PATRIMONIO: { color: "#2f7a55", Icon: Wallet },
+  TESOURARIA: { color: "#2f7a55", Icon: Wallet },
   ACADEMICA_FORMACAO: { color: "#6a4c93", Icon: GraduationCap },
   TECNOLOGIA_DADOS: { color: "#1f6f8b", Icon: Database },
-  COMUNICACAO_MEDIA: { color: "#c9502f", Icon: Megaphone },
+  MARKETING: { color: "#c9502f", Icon: Megaphone },
   EVENTOS_PROJETOS: { color: "#c96017", Icon: Lightbulb },
-  RELACOES_INSTITUCIONAIS: { color: "#2f6e9e", Icon: Globe2 },
+  RELACOES_INTERNAS: { color: "#a8436f", Icon: Users },
+  RELACOES_EXTERNAS: { color: "#2f6e9e", Icon: Globe2 },
   LOGISTICA: { color: "#8a6a36", Icon: Truck },
-  PROTOCOLO: { color: "#665578", Icon: BadgeCheck },
+  PROTOCOLO: { color: "#4a4e69", Icon: Award },
   APOIO_OPERACIONAL: { color: "#4c7150", Icon: Wrench },
 };
 
@@ -42,9 +42,9 @@ function areaTheme(key?: string) {
 }
 
 const teamKeywords: [RegExp, keyof typeof areaThemes][] = [
-  [/presid|governa/, "PRESIDENCIA_GOVERNANCA"], [/secretaria/, "SECRETARIA_GERAL"], [/tesour|patrim/, "TESOURARIA_PATRIMONIO"],
-  [/academ|forma/, "ACADEMICA_FORMACAO"], [/tecnolog|dados|sistema/, "TECNOLOGIA_DADOS"], [/comunica|media|marketing/, "COMUNICACAO_MEDIA"],
-  [/evento|projeto|inova/, "EVENTOS_PROJETOS"], [/rela/, "RELACOES_INSTITUCIONAIS"], [/logist/, "LOGISTICA"],
+  [/secretaria/, "SECRETARIA_GERAL"], [/tesour/, "TESOURARIA"], [/academ|forma/, "ACADEMICA_FORMACAO"],
+  [/tecnolog|dados|sistema/, "TECNOLOGIA_DADOS"], [/marketing|comunica|media/, "MARKETING"], [/evento|projeto|inova/, "EVENTOS_PROJETOS"],
+  [/relacoes internas/, "RELACOES_INTERNAS"], [/rela/, "RELACOES_EXTERNAS"], [/logist/, "LOGISTICA"],
   [/protocol/, "PROTOCOLO"], [/apoio|operac/, "APOIO_OPERACIONAL"],
 ];
 
