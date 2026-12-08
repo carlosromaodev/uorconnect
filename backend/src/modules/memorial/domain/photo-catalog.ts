@@ -13,19 +13,21 @@ export type MemorialPhoto = {
   detail: string;
   moment: MemorialMoment;
   submissionId?: number;
+  /** The photo that stands in front of its project (cards, deck, project page). */
+  cover?: boolean;
   orientation: "portrait" | "landscape";
 };
 
 export const memorialPhotos: readonly MemorialPhoto[] = [
   { key: "f23", caption: "UNITIC recebe a comitiva", detail: "Equipa da UNITIC com os convidados de honra, à entrada do edifício.", moment: "EQUIPAS", submissionId: 20, orientation: "landscape" },
-  { key: "f02", caption: "Equipa Ecopower Angola", detail: "A equipa junto da maqueta da casa sustentável, no stand da feira.", moment: "STANDS", submissionId: 26, orientation: "landscape" },
+  { key: "f02", caption: "Equipa Ecopower Angola", detail: "A equipa junto da maqueta da casa sustentável, no stand da feira.", moment: "STANDS", submissionId: 26, cover: true, orientation: "landscape" },
   { key: "f11", caption: "Abertura oficial", detail: "Intervenção de abertura no auditório da Universidade Óscar Ribas.", moment: "ABERTURA", orientation: "portrait" },
   { key: "f05", caption: "Visita ao stand Undjami Digital", detail: "Convidados e equipa Undjami Digital: conectar talentos ao futuro.", moment: "STANDS", submissionId: 22, orientation: "portrait" },
-  { key: "f27", caption: "Equipa UNITIC", detail: "A equipa da UNITIC no seu stand, com o tutor de inteligência artificial.", moment: "EQUIPAS", submissionId: 20, orientation: "landscape" },
-  { key: "f21", caption: "Demonstração no stand Eleven", detail: "A equipa Eleven apresenta a solução a um convidado.", moment: "STANDS", submissionId: 56, orientation: "landscape" },
+  { key: "f27", caption: "Equipa UNITIC", detail: "A equipa da UNITIC no seu stand, com o tutor de inteligência artificial.", moment: "EQUIPAS", submissionId: 20, cover: true, orientation: "landscape" },
+  { key: "f21", caption: "Demonstração no stand Eleven", detail: "A equipa Eleven apresenta a solução a um convidado.", moment: "STANDS", submissionId: 56, cover: true, orientation: "landscape" },
   { key: "f01", caption: "Palestra no auditório", detail: "Uma das oradoras convidadas durante a sua intervenção.", moment: "PALESTRAS", orientation: "portrait" },
-  { key: "f08", caption: "Equipa Undjami Digital", detail: "A equipa completa da Undjami Digital diante do seu stand.", moment: "EQUIPAS", submissionId: 22, orientation: "landscape" },
-  { key: "f20", caption: "Visita ao stand ILUDUS TECH", detail: "Convidados conhecem as soluções web e apps da ILUDUS TECH.", moment: "STANDS", submissionId: 35, orientation: "landscape" },
+  { key: "f08", caption: "Equipa Undjami Digital", detail: "A equipa completa da Undjami Digital diante do seu stand.", moment: "EQUIPAS", submissionId: 22, cover: true, orientation: "landscape" },
+  { key: "f20", caption: "Visita ao stand ILUDUS TECH", detail: "Convidados conhecem as soluções web e apps da ILUDUS TECH.", moment: "STANDS", submissionId: 35, cover: true, orientation: "landscape" },
   { key: "f09", caption: "Auditório cheio", detail: "Estudantes e convidados acompanham as sessões do workshop.", moment: "AUDITÓRIO", orientation: "landscape" },
   { key: "f12", caption: "Palestra no auditório", detail: "Oradora convidada partilha a sua experiência com os estudantes.", moment: "PALESTRAS", orientation: "portrait" },
   { key: "f22", caption: "Stand UNITIC", detail: "Membros da UNITIC recebem os visitantes no stand.", moment: "STANDS", submissionId: 20, orientation: "landscape" },

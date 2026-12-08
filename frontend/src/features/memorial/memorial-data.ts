@@ -2,14 +2,38 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Memorial, MemorialPhoto, MemorialProject } from "./memorial-types";
 
+/**
+ * The memorial opens from a snapshot served by the CDN with the site (public/memorial/memorial.json),
+ * so it does not wait for the API; the live API answer replaces it as soon as it arrives.
+ */
 export function useMemorial() {
-  return useQuery({
+  const snapshot = useQuery({
+    queryKey: ["memorial-snapshot"],
+    queryFn: async (): Promise<Memorial> => {
+      const response = await fetch("/memorial/memorial.json");
+      if (!response.ok) throw new Error(`snapshot ${response.status}`);
+      return response.json();
+    },
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+  const live = useQuery({
     queryKey: ["memorial"],
     queryFn: () => api.memorial.get(),
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
+    retry: 1,
     refetchOnWindowFocus: false,
   });
+  const data = live.data ?? snapshot.data;
+  return {
+    data,
+    isLoading: !data && (live.isLoading || snapshot.isLoading),
+    isError: !data && live.isError && snapshot.isError,
+    refetch: () => { void snapshot.refetch(); void live.refetch(); },
+  };
 }
 
 const numberFormat = new Intl.NumberFormat("pt-PT");
@@ -18,7 +42,14 @@ export const fmt = (value: number) => (Math.abs(value) >= 1000 ? String(Math.rou
 export const pct = (value: number, digits = 1) => `${(value * 100).toLocaleString("pt-PT", { maximumFractionDigits: digits, minimumFractionDigits: value > 0 && value < 0.1 ? digits : 0 })}%`;
 export const share = (part: number, whole: number) => (whole ? part / whole : 0);
 
-/** Every project with photos from the event uses the first one; otherwise the banner the team uploaded. */
+/** Resized WebP copy of an event photo: 480px for cards and thumbnails, 1080px for full-width views. */
+export type PhotoSize = "small" | "large";
+export function sized(url: string, size: PhotoSize = "small") {
+  const match = /^\/memorial\/(f\d+)\.jpeg$/.exec(url);
+  return match ? `/memorial/${match[1]}-${size === "small" ? 480 : 1080}.webp` : url;
+}
+
+/** The project's chosen event photo (marked as cover in the catalog); otherwise the banner the team uploaded. */
 export function coverOf(project: MemorialProject, memorial: Memorial) {
   const photo = project.photos[0] ? memorial.photos.find((item) => item.key === project.photos[0]) : undefined;
   return photo?.url ?? project.coverUrl ?? null;

@@ -201,7 +201,8 @@ async function buildMemorial(options: MemorialOptions = {}): Promise<Memorial> {
   const photosBy = new Map<number, string[]>();
   for (const photo of memorialPhotos) {
     if (!photo.submissionId) continue;
-    photosBy.set(photo.submissionId, [...(photosBy.get(photo.submissionId) ?? []), photo.key]);
+    const keys = photosBy.get(photo.submissionId) ?? [];
+    photosBy.set(photo.submissionId, photo.cover ? [photo.key, ...keys] : [...keys, photo.key]);
   }
 
   const ranked = projectsSource

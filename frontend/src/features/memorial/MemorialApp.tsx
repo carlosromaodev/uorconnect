@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import "./memorial.css";
 import type { Memorial, MemorialCount, MemorialPhoto, MemorialProject, MemorialSexSplit } from "./memorial-types";
-import { coverOf, fmt, momentLabel, photosOf, share, useMemorial } from "./memorial-data";
+import { coverOf, fmt, momentLabel, photosOf, share, sized, useMemorial, type PhotoSize } from "./memorial-data";
 
 /*
  * Memorial of the 3rd edition, built screen by screen from "UOR Connect Memorial.dc.html"
@@ -144,13 +144,14 @@ function Drift() {
 }
 
 /** Cover of a project: an event photo when there is one, otherwise the initials over its colour. */
-function Cover({ project, memorial, style, initialsSize }: { project: MemorialProject; memorial: Memorial; style?: CSSProperties; initialsSize?: number }) {
+function Cover({ project, memorial, style, initialsSize, size = "small", eager = false }: { project: MemorialProject; memorial: Memorial; style?: CSSProperties; initialsSize?: number; size?: PhotoSize; eager?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const src = coverOf(project, memorial);
+  const cover = coverOf(project, memorial);
+  const src = cover ? sized(cover, size) : null;
   return (
     <div className="m-cover" style={{ "--c": colorAt(project.id), ...style } as CSSProperties}>
       {!src || failed ? <span className="m-cover-initials" style={initialsSize ? { fontSize: initialsSize } : undefined} aria-hidden="true">{initials(project.name)}</span> : null}
-      {src && !failed ? <img className="m-img" src={src} alt="" decoding="async" draggable={false} onError={() => setFailed(true)} /> : null}
+      {src && !failed ? <img className="m-img" src={src} alt="" decoding="async" loading={eager ? "eager" : "lazy"} draggable={false} onError={() => setFailed(true)} /> : null}
     </div>
   );
 }
@@ -210,7 +211,7 @@ function IntroScreen({ memorial }: { memorial: Memorial }) {
     <section className="m-intro">
       <div className="m-intro-wall" aria-hidden="true">
         <div className="m-intro-grid">
-          {wall.map((photo, index) => <div key={`${photo.key}-${index}`}><img className="m-img" src={photo.url} alt="" loading={index < 12 ? "eager" : "lazy"} decoding="async" /></div>)}
+          {wall.map((photo, index) => <div key={`${photo.key}-${index}`}><img className="m-img" src={sized(photo.url)} alt="" loading={index < 9 ? "eager" : "lazy"} fetchPriority={index < 4 ? "high" : "auto"} decoding="async" /></div>)}
         </div>
       </div>
       <div className="m-intro-body">
@@ -255,7 +256,7 @@ function HomeScreen({ memorial }: { memorial: Memorial }) {
         <Link to="/galeria" className="m-story" aria-label="Abrir a galeria do evento">
           {STORY.map(({ key, delay }) => {
             const photo = byKey.get(key);
-            return photo ? <img key={key} className="m-img" src={photo.url} alt="" style={{ animation: `mXfade 16s ${delay}s linear infinite, mKen 8s ease-in-out infinite alternate` }} /> : null;
+            return photo ? <img key={key} className="m-img" src={sized(photo.url, "large")} alt="" fetchPriority={key === "f04" ? "high" : "auto"} style={{ animation: `mXfade 16s ${delay}s linear infinite, mKen 8s ease-in-out infinite alternate` }} /> : null;
           })}
           <span className="m-story-bars" aria-hidden="true">
             {STORY.map(({ key, delay }) => <span key={key}><span style={{ animation: `mBar 16s ${delay}s linear infinite` }} /></span>)}
@@ -317,7 +318,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
       <div className="m-deck-bg" aria-hidden="true">
         {projects.map((project, index) => {
           const src = coverOf(project, memorial);
-          return src ? <img key={project.id} src={src} alt="" style={{ opacity: index === pc ? 0.85 : 0 }} /> : null;
+          return src ? <img key={project.id} src={sized(src)} alt="" loading={Math.abs(index - pc) <= 1 ? "eager" : "lazy"} style={{ opacity: index === pc ? 0.85 : 0 }} /> : null;
         })}
       </div>
       <div className="m-deck-inner">
@@ -338,7 +339,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
             const tr = k === 0 && drag.dragging ? "none" : "transform .8s cubic-bezier(.2,.85,.2,1),opacity .6s,filter .7s";
             return (
               <article key={project.id} className="m-deck-card" aria-hidden={k !== 0} style={{ transform: tf, opacity: op, zIndex: z, filter: fl, transition: tr }}>
-                <Cover project={project} memorial={memorial} initialsSize={72} style={{ transform: `scale(${is}) translateX(${ix})`, transition: "transform 1.4s cubic-bezier(.2,.8,.2,1)" }} />
+                <Cover project={project} memorial={memorial} initialsSize={72} size="large" eager={(i - pc + n) % n < 3} style={{ transform: `scale(${is}) translateX(${ix})`, transition: "transform 1.4s cubic-bezier(.2,.8,.2,1)" }} />
                 <span className="m-pills"><span>#{project.rank}</span><span>{project.typeLabel}</span></span>
                 <div className="m-deck-copy" style={{ transform: `translateY(${ty})`, opacity: to }}>
                   <h2>{project.name}</h2>
@@ -365,7 +366,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
         style={{ pointerEvents: open ? "auto" : "none", clipPath: open ? "inset(0px 0px 0px 0px round 0px)" : clip, opacity: open ? 1 : 0, transition: `clip-path .9s cubic-bezier(.7,0,.2,1), opacity 0s ${open ? "0s" : ".9s"}` }}>
         <div className="m-overlay-inner">
           <div className="m-overlay-photo">
-            <Cover project={current} memorial={memorial} initialsSize={96} style={{ transform: `scale(${open ? 1 : 1.2})`, transition: "transform 1.6s cubic-bezier(.16,1,.3,1)" }} />
+            <Cover project={current} memorial={memorial} initialsSize={96} size="large" style={{ transform: `scale(${open ? 1 : 1.2})`, transition: "transform 1.6s cubic-bezier(.16,1,.3,1)" }} />
           </div>
           <button type="button" className="m-overlay-close" onClick={() => setOpen(false)} aria-label="Fechar" style={{ opacity: open ? 1 : 0 }}><IconClose size={18} color="#fff" width={2} /></button>
           <div className="m-overlay-body">
@@ -541,7 +542,7 @@ function DetailScreen({ memorial }: { memorial: Memorial }) {
     <div className="m-detail">
       <Drift />
       <div className="m-detail-hero">
-        <Cover project={project} memorial={memorial} initialsSize={88} />
+        <Cover project={project} memorial={memorial} initialsSize={88} size="large" eager />
         <div className="m-detail-wrap">
           <div className="m-detail-bar">
             <button type="button" className="m-back" aria-label="Voltar" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/projetos/todos"))}><IconArrowLeft size={18} color="#fff" /></button>
@@ -591,7 +592,7 @@ function DetailScreen({ memorial }: { memorial: Memorial }) {
             <>
               <span className="m-label">No evento</span>
               <div className="m-photos">
-                {photos.map((photo, index) => <button key={photo.key} type="button" onClick={() => setViewer(index)} aria-label={photo.caption}><img className="m-img" src={photo.url} alt="" loading="lazy" /></button>)}
+                {photos.map((photo, index) => <button key={photo.key} type="button" onClick={() => setViewer(index)} aria-label={photo.caption}><img className="m-img" src={sized(photo.url)} alt="" loading="lazy" /></button>)}
               </div>
             </>
           ) : null}
@@ -897,7 +898,7 @@ function GalleryScreen({ memorial }: { memorial: Memorial }) {
                 clipPath: active || previous ? `circle(150% at ${ox} 60%)` : `circle(0% at ${ox} 60%)`,
                 transition: active ? "clip-path 1.1s cubic-bezier(.7,0,.2,1)" : "clip-path 0s 1.1s",
               }}>
-                <img src={photo.url} alt={active ? photo.caption : ""} draggable={false} loading={Math.abs(i - gc) <= 1 ? "eager" : "lazy"}
+                <img src={sized(photo.url, "large")} alt={active ? photo.caption : ""} draggable={false} loading={Math.abs(i - gc) <= 1 ? "eager" : "lazy"}
                   style={{ transform: `scale(${active ? 1 : 1.35}) translateX(${active ? (drag.dragging ? drag.dx * 0.25 : 0) : previous ? -gdir * 60 : 0}px)` }} />
               </div>
             );
@@ -916,7 +917,7 @@ function GalleryScreen({ memorial }: { memorial: Memorial }) {
             {photos.map((photo, i) => (
               <button key={photo.key} type="button" aria-label={photo.caption} aria-current={i === gc} onClick={() => go(i, i > gc ? 1 : -1)}
                 style={{ transform: `scale(${i === gc ? 1.18 : 0.92})`, opacity: i === gc ? 1 : 0.4, boxShadow: i === gc ? "0 0 0 2px #fff,0 10px 20px -8px #000" : "none" }}>
-                <img className="m-img" src={photo.url} alt="" loading="lazy" />
+                <img className="m-img" src={sized(photo.url)} alt="" loading="lazy" />
               </button>
             ))}
           </div>
@@ -954,7 +955,7 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
           <button type="button" onClick={onClose} aria-label="Fechar"><IconClose size={18} color="#fff" /></button>
         </div>
         <div className="m-viewer-photo" {...drag.handlers}>
-          <img key={photo.key} src={photo.url} alt={photo.caption} draggable={false} style={{ transform: `translateX(${drag.dx}px)`, transition: drag.dragging ? "none" : "transform .4s" }} />
+          <img key={photo.key} src={sized(photo.url, "large")} alt={photo.caption} draggable={false} style={{ transform: `translateX(${drag.dx}px)`, transition: drag.dragging ? "none" : "transform .4s" }} />
         </div>
         <div className="m-viewer-copy">
           <b>{photo.caption}</b>
@@ -968,7 +969,7 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
               return (
                 <button key={thumb.key} type="button" onClick={() => onIndex(i)} aria-label={thumb.caption} aria-current={i === index}
                   style={{ boxShadow: i === index ? "0 0 0 2px #fff" : "none", opacity: i === index ? 1 : 0.55 }}>
-                  <img className="m-img" src={thumb.url} alt="" loading="lazy" />
+                  <img className="m-img" src={sized(thumb.url)} alt="" loading="lazy" />
                 </button>
               );
             })}
