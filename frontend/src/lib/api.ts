@@ -4332,7 +4332,7 @@ export const api = {
       token: string,
       data: TeamCredentialPublicSubmission & {
         areaKey: string;
-        functionKey: string;
+        functionKey?: string | null;
       },
     ) =>
       request<TeamMembershipClaim>(

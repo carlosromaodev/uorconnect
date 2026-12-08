@@ -271,7 +271,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   const previousArea = areas.find(item => item.team === context.pendingClaim?.requestedTeam);
   const previousFunction = previousArea?.functions.find(item => item.label === context.pendingClaim?.requestedRole);
   const [areaKey, setAreaKey] = useState(previousArea?.key ?? "");
-  const [functionKey, setFunctionKey] = useState(previousFunction?.key ?? previousArea?.functions[0]?.key ?? "");
+  const [functionKey, setFunctionKey] = useState(previousFunction?.key ?? "");
   const [section, setSection] = useState<"area" | "profile">("area");
   const [form, setForm] = useState(() => ({ ...initialProfile(student), photoUrl: context.pendingClaim?.photoUrl ?? student.avatarUrl ?? "" }));
   const [error, setError] = useState("");
@@ -284,6 +284,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   const focusAfterNavigation = useRef(false);
   const area = areas.find(item => item.key === areaKey);
   const role = area?.functions.find(item => item.key === functionKey);
+  const roleLabel = role?.label ?? "Membro";
   const theme = areaTheme(areaKey);
 
   useEffect(() => {
@@ -318,7 +319,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!area || !role || saving || readingPhoto) return;
+    if (!area || saving || readingPhoto) return;
     if (!form.name.trim() || !form.photoUrl || !form.consentPhotoCredential) {
       setError("Confirme o nome, adicione uma fotografia e autorize o seu uso no passe.");
       return;
@@ -336,7 +337,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
         githubUrl: normalizeUrl(form.githubUrl),
         websiteUrl: normalizeUrl(form.websiteUrl),
         areaKey,
-        functionKey,
+        functionKey: role ? functionKey : null,
       });
       onClaim(claim);
     } catch (error) {
@@ -353,7 +354,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
   }, [confirming]);
 
   function confirmArea() {
-    if (!role || confirming) return;
+    if (!area || confirming) return;
     if (prefersReducedMotion()) changeSection("profile");
     else setConfirming(true);
   }
@@ -381,29 +382,33 @@ function AppointmentForm({ context, token, academic, onClaim }: {
             const { color, Icon } = areaTheme(item.key);
             return <button key={item.key} type="button" className="nucleus-area" aria-pressed={areaKey === item.key}
               style={{ "--area-color": color, "--area-order": index } as CSSProperties}
-              onClick={() => { setAreaKey(item.key); setFunctionKey(item.functions[0]?.key ?? ""); }}>
+              onClick={() => { setAreaKey(item.key); setFunctionKey(""); }}>
               <span><Icon size={19} /></span>{item.label}{areaKey === item.key && <Check className="nucleus-area-check" size={14} />}
             </button>;
           })}
         </div>
         {area && <div className="nucleus-area-detail" key={area.key}>
-          <span><theme.Icon size={23} /></span><div><strong>{area.label}</strong><p>{area.description?.replace(/\.?\s*$/, ".")}{role && area.functions.length === 1 ? ` Entra como ${role.label}.` : ""}</p></div>
+          <span><theme.Icon size={23} /></span><div><strong>{area.label}</strong><p>{area.description?.replace(/\.?\s*$/, ".")}{` Entra como ${roleLabel}.`}</p></div>
         </div>}
-        {area && area.functions.length > 1 && <label className="nucleus-field">Função pretendida
-          <select className="nucleus-input" value={functionKey} onChange={event => setFunctionKey(event.target.value)}>
-            {area.functions.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </select>
-          {role && <small className="nucleus-muted">{role.description}</small>}
-        </label>}
+        {area && area.functions.length > 0 && <details className="nucleus-details nucleus-function-optional" key={`fn-${area.key}`} open={Boolean(role)}>
+          <summary>Indicar uma função (opcional) <ChevronDown size={17} /></summary>
+          <label className="nucleus-field">Função pretendida
+            <select className="nucleus-input" value={functionKey} onChange={event => setFunctionKey(event.target.value)}>
+              <option value="">Membro (a definir pela administração)</option>
+              {area.functions.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </select>
+            {role && <small className="nucleus-muted">{role.description}</small>}
+          </label>
+        </details>}
         <div className="nucleus-bottom">
-          <button className={`nucleus-button nucleus-primary-action nucleus-area-continue${area ? " nucleus-area-themed" : ""}`} disabled={!role || confirming} onClick={confirmArea}>
+          <button className={`nucleus-button nucleus-primary-action nucleus-area-continue${area ? " nucleus-area-themed" : ""}`} disabled={!area || confirming} onClick={confirmArea}>
             {area && <span className="nucleus-area-continue-icon" aria-hidden="true"><theme.Icon size={18} /></span>}
             <span>{area ? `Continuar com ${area.label.split(",")[0]}` : "Continuar para o perfil"}</span><NucleusArrow />
           </button>
         </div>
-      </> : area && role && <form className="nucleus-flow-stack nucleus-profile-form" onSubmit={event => void submit(event)}>
+      </> : area && <form className="nucleus-flow-stack nucleus-profile-form" onSubmit={event => void submit(event)}>
         <h1 className="sr-only" ref={headingRef} tabIndex={-1}>Confirme o seu perfil</h1>
-        <Pass name={form.name || "Estudante"} area={area.label} role={role.label} number={student.studentNumber}
+        <Pass name={form.name || "Estudante"} area={area.label} role={roleLabel} number={student.studentNumber}
           course={form.course} phone={student.phone} email={form.email} photo={form.photoUrl} academic={academic}
           onChoosePhoto={saving ? undefined : () => inputRef.current?.click()} />
         <fieldset className="nucleus-flow-stack" disabled={saving}>

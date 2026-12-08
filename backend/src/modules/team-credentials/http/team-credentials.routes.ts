@@ -541,7 +541,8 @@ const publicSubmissionSchema = z.object({
 
 const nucleusClaimRequestSchema = publicSubmissionSchema.extend({
   areaKey: z.string().trim().min(2).max(80),
-  functionKey: z.string().trim().min(2).max(80),
+  // Optional: without a function the candidate joins the area as a plain member and the admin can set the role on approval.
+  functionKey: z.string().trim().max(80).optional().nullable(),
 });
 
 const nucleusClaimReviewSchema = z.object({
@@ -1580,10 +1581,22 @@ function resolveNucleusMembershipPermissions(input: {
   ];
 }
 
-function buildNucleusClaimSelection(areaKey: string, functionKey: string) {
+function buildNucleusClaimSelection(areaKey: string, functionKey?: string | null) {
   const area = findNucleusAreaOption(areaKey);
+  if (!area) return null;
+  if (!functionKey?.trim()) {
+    return {
+      requestedCategory: "NUCLEO",
+      requestedTeam: area.team,
+      requestedRole: "Membro",
+      requestedAccessLevel: "Membro",
+      requestedPermissions: normalizePermissionList(resolveNucleusMembershipPermissions({
+        category: "NUCLEO", team: area.team, role: "Membro", accessLevel: "Membro", permissions: [],
+      })),
+    };
+  }
   const fn = findNucleusFunctionOption(functionKey);
-  if (!area || !fn || fn.areaKey !== area.key) return null;
+  if (!fn || fn.areaKey !== area.key) return null;
 
   return {
     requestedCategory: "NUCLEO",
