@@ -108,18 +108,18 @@ function useNucleusThemeColor() {
 }
 
 export function NucleusLayout({
-  children, title, step, accent, screen, header = "standard", onBack, backDisabled = false, handoff,
+  children, title, step, accent, screen, header = "standard", onBack, backDisabled = false, handoff, steps = ["Identidade", "Tomada de posse", "Aprovação"],
 }: PropsWithChildren<{
   title?: ReactNode;
   step?: 1 | 2 | 3;
   accent?: string;
-  screen: `A0${number}` | `B${number}`;
+  screen: `A0${number}` | `B${number}` | `D${number}`;
   header?: "standard" | "centered" | "hidden";
+  steps?: string[];
   onBack?: () => void;
   backDisabled?: boolean;
   handoff?: ReactNode;
 }>) {
-  const steps = ["Identidade", "Tomada de posse", "Aprovação"];
   useNucleusThemeColor();
   const mobile = useRef<HTMLDivElement>(null);
   const canHandoff = Boolean(handoff);

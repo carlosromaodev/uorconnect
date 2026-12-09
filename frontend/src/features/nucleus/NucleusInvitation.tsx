@@ -13,6 +13,7 @@ import { downloadBlobFile } from "@/lib/student-documents";
 import { NucleusArrow, NucleusDrift, NucleusHandoff, NucleusLayout, NucleusLoader, NucleusLogo, NucleusQR, NucleusRisingLogo, NucleusWipe, nucleusName } from "./NucleusLayout";
 import { formatNucleusDay, formatNucleusMoment } from "./nucleus-format";
 import { nucleusConfetti } from "./nucleus-confetti";
+import { DelegateClassArea, DelegateConfirmed, DelegateInvite, DelegateNoMandate, DelegateRequestSent } from "./DelegateScreens";
 
 function greetingWord(now = new Date()) {
   const hour = (now.getUTCHours() + 1) % 24; // Luanda
@@ -459,6 +460,7 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
   const [wipeReady, setWipeReady] = useState(false);
   const [claim, setClaim] = useState<TeamMembershipClaim | null>(null);
   const [academic, setAcademic] = useState<AcademicDetails | null>(() => getSessionStudent());
+  const [delegateView, setDelegateView] = useState<"mandate" | "form" | "status" | "class" | "pass">("mandate");
 
   useEffect(() => {
     if (!signedIn) return;
@@ -521,6 +523,7 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
   const overlay = wipe ? <NucleusWipe><NucleusLogo /></NucleusWipe> : null;
   const content = (() => {
   if (error) return <NucleusLayout screen="B15"><Problem title="Não foi possível validar o acesso" description={error || "Entre de novo com a conta da Secretaria, escolha a área e aguarde a validação."} onRetry={clearSession} /></NucleusLayout>;
+  if (!accepted && isDelegateInvite) return <DelegateInvite onAccept={() => setAccepted(true)} expiresAt={member.invitationExpiresAt} handoff={desktop} />;
   if (!accepted) return <NucleusLayout screen="B02" title={member.invitationExpiresAt ? `Válido até ${formatNucleusDay(member.invitationExpiresAt)}` : undefined} handoff={desktop}>
     <section className="nucleus-flow-stack nucleus-screen">
       <div className="nucleus-invite-card">
@@ -590,19 +593,24 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
       <ul><li><span className="nucleus-check-badge"><Check size={13} strokeWidth={2.6} /></span> Conta da Secretaria confirmada</li><li><span className="nucleus-check-badge"><Check size={13} strokeWidth={2.6} /></span> Curso e ano lidos</li><li><span className="nucleus-spinner" /> A preparar a tomada de posse</li></ul>
     </section>
   </NucleusLayout>;
-  if (context.delegate && !context.delegate.available && !claim && !context.claimedCredential) {
-    return <NucleusLayout screen="B15"><Problem
-      title={context.delegate.classLabel ? `A turma ${context.delegate.classLabel} já tem ${context.delegate.limit} delegados` : "Não encontrámos a sua turma"}
-      description={context.delegate.classLabel
-        ? "Cada turma pode ter no máximo dois delegados, contando os pedidos em análise. Se for membro do Núcleo, use o link coletivo."
-        : "A Secretaria não indica a sua turma, por isso não pode entrar como delegado. Pode inscrever-se como estudante pelo link coletivo do Núcleo."}
-      onRetry={clearSession} /></NucleusLayout>;
+  if (context.delegate) {
+    const submitted = (claim && claim.status !== "CANCELED") || context.claimedCredential;
+    if (submitted) {
+      if (delegateView === "class") return <DelegateClassArea token={token} onBack={() => setDelegateView("status")} />;
+      if (delegateView === "pass") return <ClaimOutcome context={context} claim={claim} credential={context.claimedCredential} academic={years} retry={() => { setClaim(null); setDelegateView("form"); }} />;
+      return <DelegateRequestSent claim={claim} context={context} onOpenClass={() => setDelegateView("class")}
+        onShowPass={context.claimedCredential || claim?.status === "APPROVED" ? () => setDelegateView("pass") : undefined}
+        onRetry={() => { setClaim(null); setDelegateView("form"); }} />;
+    }
+    if (!context.delegate.available) return <DelegateNoMandate context={context} onRetry={clearSession} />;
+    if (delegateView === "mandate") return <DelegateConfirmed context={context} onContinue={() => { setDelegateView("form"); window.scrollTo({ top: 0, behavior: "instant" }); }} />;
   }
   if ((claim && claim.status !== "CANCELED") || context.claimedCredential) {
     return <ClaimOutcome context={context} claim={claim} credential={context.claimedCredential} academic={years} retry={() => setClaim(null)} />;
   }
   return <AppointmentForm context={context} token={token} academic={years} onClaim={registered => {
     setClaim(registered);
+    setDelegateView("status");
     window.scrollTo({ top: 0, behavior: "instant" });
   }} />;
   })();

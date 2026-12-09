@@ -510,3 +510,105 @@ button.nucleus-pass-avatar { display: grid; place-items: center; cursor: pointer
 .nucleus-primary-action { min-height: var(--nucleus-primary-h); }
 .nucleus-action-icon { width: var(--nucleus-action-icon); height: var(--nucleus-action-icon); border-radius: calc(var(--nucleus-action-icon) * .32); }
 .nucleus-input { min-height: var(--nucleus-control-h); }
+
+/* ── Delegados de turma (D01–D08) ─────────────────────────────── */
+.nucleus-delegate-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: #24607a; color: #fff; font-size: 11.5px; font-weight: 500; box-shadow: 0 6px 14px -8px #24607acc; }
+.nucleus-delegate .nucleus-eyebrow { color: #a8530c; }
+.nucleus-mandate { position: relative; overflow: hidden; display: grid; gap: 12px; padding: 18px 18px 16px; border-radius: 20px; color: #fff;
+  background: linear-gradient(150deg, #2c6f8c 0%, #24607a 55%, #1d4f66 100%); box-shadow: 0 22px 34px -22px #1d4f66; animation: nucleus-up .6s .08s var(--nucleus-enter-ease) both; }
+.nucleus-mandate-ring { position: absolute; right: -60px; top: -70px; width: 220px; height: 220px; border-radius: 50%; border: 26px solid #ffffff14; pointer-events: none; }
+.nucleus-mandate header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.nucleus-mandate header span { font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; font-weight: 500; color: #ffffffc4; }
+.nucleus-mandate header b { font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #ffffff1f; }
+.nucleus-shell .nucleus-mandate h2 { font-size: 22px; color: #fff; margin: -4px 0 0; }
+.nucleus-mandate p { color: #ffffffd0; font-size: 12.5px; font-weight: 300; margin: 0; }
+.nucleus-mandate dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; }
+.nucleus-mandate dt { font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; color: #ffffffa8; font-weight: 500; }
+.nucleus-mandate dd { margin: 2px 0 0; font-size: 13px; font-weight: 500; }
+.nucleus-delegate-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.nucleus-delegate-steps li { display: flex; align-items: center; gap: 13px; padding: 11px 0; border-bottom: 1px solid var(--nucleus-line); }
+.nucleus-delegate-steps li:last-child { border-bottom: 0; }
+.nucleus-delegate-steps b { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--nucleus-line); background: #fff; font-size: 12px; font-weight: 500; }
+.nucleus-delegate-steps li:last-child b { background: #24607a; color: #fff; border-color: #24607a; }
+.nucleus-delegate-steps strong { display: block; font-size: 13.5px; }
+.nucleus-delegate-steps span { display: block; font-size: 11.5px; color: var(--nucleus-muted); font-weight: 300; }
+.nucleus-delegate-check { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 17px; background: #2f7a55; color: #fff; box-shadow: 0 0 0 6px #2f7a551c, 0 14px 22px -14px #2f7a55; }
+.nucleus-delegate-check.is-warn { background: #fff; color: #a8530c; box-shadow: 0 0 0 1px var(--nucleus-line); }
+.nucleus-delegate-note { display: flex; gap: 10px; align-items: flex-start; padding: 13px 15px; border-radius: 15px; background: #fff; border: 1px solid var(--nucleus-line); font-size: 12px; color: var(--nucleus-muted); font-weight: 300; line-height: 1.5; }
+.nucleus-delegate-note svg { flex: none; margin-top: 1px; color: #a8530c; }
+.nucleus-delegate-state { display: grid; gap: 13px; padding: 14px 15px; border-radius: 17px; background: #fff; border: 1px solid var(--nucleus-line); animation: nucleus-up .5s var(--nucleus-enter-ease) both; }
+.nucleus-delegate-state header { display: flex; align-items: center; gap: 12px; }
+.nucleus-delegate-state header > .ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 11px; }
+.nucleus-delegate-state header > .ico.is-pink { background: #a8436f; color: #fff; }
+.nucleus-delegate-state header > .ico.is-cream { background: #fdf0e5; color: #14171c; }
+.nucleus-delegate-state header div { flex: 1; min-width: 0; display: grid; }
+.nucleus-delegate-state header small { font-size: 11px; color: var(--nucleus-muted); font-weight: 300; }
+.nucleus-delegate-state header strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nucleus-delegate-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+.nucleus-delegate-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.nucleus-delegate-pill.is-wait { color: #a8530c; background: #fdf0e5; }
+.nucleus-delegate-pill.is-ok { color: #235c40; background: #2f7a5517; }
+.nucleus-delegate-pill.is-no { color: #a33a2b; background: #c9502f17; }
+.nucleus-delegate-track { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--nucleus-muted); }
+.nucleus-delegate-track span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.nucleus-delegate-track span + span::before { content: ""; width: 28px; height: 1.5px; background: var(--nucleus-line); margin-right: 2px; }
+.nucleus-delegate-track span[data-state="done"] + span::before { background: #a8436f; }
+.nucleus-delegate-track i { width: 13px; height: 13px; border-radius: 50%; background: #ece7df; flex: none; }
+.nucleus-delegate-track [data-state="done"] { color: var(--nucleus-ink); }
+.nucleus-delegate-track [data-state="done"] i { background: #a8436f; box-shadow: inset 0 0 0 3px #a8436f; }
+.nucleus-delegate-track [data-state="now"] { color: var(--nucleus-ink); }
+.nucleus-delegate-track [data-state="now"] i { background: #fff; box-shadow: inset 0 0 0 2px #14171c; }
+.nucleus-shell .nucleus-delegate-area h1 em { font-style: normal; color: #e07a2c; }
+.nucleus-delegate-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.nucleus-delegate-tiles > div { display: grid; gap: 4px; padding: 11px 12px; border-radius: 14px; background: #fdf0e5; }
+.nucleus-delegate-tiles > div.is-pink { background: #f7e5ea; }
+.nucleus-delegate-tiles small { font-size: 8.5px; letter-spacing: .13em; text-transform: uppercase; font-weight: 500; color: #a8436f; }
+.nucleus-delegate-tiles > div:not(.is-pink) small { color: #8a8f96; }
+.nucleus-delegate-tiles span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; }
+.nucleus-delegate-tiles i { width: 6px; height: 6px; border-radius: 50%; background: var(--nucleus-orange); }
+.nucleus-delegate-channels { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.nucleus-delegate-channels button { position: relative; display: grid; gap: 3px; justify-items: start; text-align: left; padding: 12px; border-radius: 15px; background: #fff; border: 1px solid var(--nucleus-line); cursor: pointer; font: inherit; color: inherit; }
+.nucleus-delegate-channels button > span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--nucleus-line); margin-bottom: 8px; }
+.nucleus-delegate-channels .lock { position: absolute; right: 12px; top: 14px; color: #8a8f96; }
+.nucleus-delegate-channels strong { font-size: 12.5px; }
+.nucleus-delegate-channels small { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: #a8530c; }
+.nucleus-delegate-channels small i { width: 5px; height: 5px; border-radius: 50%; background: var(--nucleus-orange); }
+.nucleus-delegate-filters { display: flex; gap: 7px; overflow-x: auto; margin: 0 -4px; padding: 2px 4px; scrollbar-width: none; }
+.nucleus-delegate-filters button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--nucleus-line); background: #fff; font: 500 12px Lexend, sans-serif; color: var(--nucleus-ink); cursor: pointer; }
+.nucleus-delegate-filters button b { font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 999px; background: #f1ede6; }
+.nucleus-delegate-filters button[aria-selected="true"] { background: #24607a; color: #fff; border-color: #24607a; }
+.nucleus-delegate-filters button[aria-selected="true"] b { background: #ffffff2b; }
+.nucleus-delegate-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nucleus-delegate-list li.is-empty { padding: 18px; border-radius: 15px; border: 1px dashed var(--nucleus-line); text-align: center; font-size: 12.5px; color: var(--nucleus-muted); }
+.nucleus-delegate-list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 15px; background: #fff; border: 1px solid var(--nucleus-line); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.nucleus-delegate-list .avatar, .nucleus-sheet .avatar { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #fff; font-size: 12.5px; font-weight: 600; }
+.nucleus-delegate-list .who { flex: 1; min-width: 0; display: grid; }
+.nucleus-delegate-list .who strong { font-size: 13.5px; }
+.nucleus-delegate-list .who small { font-size: 11px; color: var(--nucleus-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 300; }
+.nucleus-sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: #14171c40; backdrop-filter: blur(6px); animation: nucleus-fade .25s both; }
+.nucleus-sheet { width: min(100%, 420px); display: grid; gap: 14px; padding: 10px 22px max(24px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: #fff; box-shadow: 0 -20px 40px -24px #14171c66; animation: nucleus-up .35s var(--nucleus-enter-ease) both; }
+.nucleus-sheet .grip { justify-self: center; width: 40px; height: 4px; border-radius: 4px; background: #e0dbd2; }
+.nucleus-sheet header { display: flex; align-items: center; gap: 12px; }
+.nucleus-sheet header .avatar { width: 50px; height: 50px; border-radius: 15px; background: #e07a2c; font-size: 16px; }
+.nucleus-sheet header div { flex: 1; min-width: 0; display: grid; }
+.nucleus-sheet header strong { font-size: 17px; }
+.nucleus-sheet header strong.big { font-size: 21px; line-height: 1.15; letter-spacing: -.02em; }
+.nucleus-sheet header small { font-size: 11.5px; color: var(--nucleus-muted); }
+.nucleus-sheet header button { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; border: 1px solid var(--nucleus-line); background: #fff; cursor: pointer; }
+.nucleus-sheet header.plain { align-items: flex-start; }
+.nucleus-sheet dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.nucleus-sheet dl div { padding: 10px 12px; border-radius: 13px; background: #fbf3ed; }
+.nucleus-sheet dt { font-size: 8.5px; letter-spacing: .13em; text-transform: uppercase; color: #8a8f96; font-weight: 500; }
+.nucleus-sheet dd { margin: 3px 0 0; font-size: 13px; font-weight: 500; }
+.nucleus-delegate-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; position: relative; }
+.nucleus-delegate-timeline li { display: flex; gap: 13px; }
+.nucleus-delegate-timeline i { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #ece7df; }
+.nucleus-delegate-timeline [data-state="done"] i { background: #24607a; box-shadow: inset 0 0 0 6px #24607a, inset 0 0 0 8px #fff; }
+.nucleus-delegate-timeline [data-state="now"] i { background: #fff; box-shadow: inset 0 0 0 2px #e07a2c, inset 0 0 0 6px #fff, inset 0 0 0 11px #e07a2c; }
+.nucleus-delegate-timeline strong { display: block; font-size: 13.5px; }
+.nucleus-delegate-timeline small { font-size: 11.5px; color: var(--nucleus-muted); }
+.nucleus-delegate-timeline [data-state="next"] { color: #8a8f96; }
+@keyframes nucleus-fade { from { opacity: 0; } to { opacity: 1; } }
+button.nucleus-text-link { background: none; border: 0; font-family: inherit; cursor: pointer; }
+.nucleus-delegate .nucleus-button { background: #24607a; box-shadow: 0 14px 22px -14px #24607acc; }
+.nucleus-delegate .nucleus-button:hover { background: #1d4f66; }

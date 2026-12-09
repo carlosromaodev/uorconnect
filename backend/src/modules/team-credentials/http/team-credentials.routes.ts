@@ -820,9 +820,14 @@ const nucleusInvitationContextSchema = z.object({
   isBulk: z.boolean().optional(),
   delegate: z.object({
     classLabel: z.string().nullable(),
+    classCode: z.string().nullable(),
+    curricularYear: z.string().nullable(),
+    academicYear: z.string().nullable(),
+    classmates: z.number(),
     delegates: z.number(),
     limit: z.number(),
     available: z.boolean(),
+    studentInviteToken: z.string().nullable(),
   }).optional(),
   alreadyClaimed: z.boolean().optional(),
   claimedCredential: memberResponseSchema.optional().nullable(),
@@ -3930,12 +3935,29 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         }
       }
 
-      let delegate: { classLabel: string | null; delegates: number; limit: number; available: boolean } | undefined;
+      let delegate: z.infer<typeof nucleusInvitationContextSchema>["delegate"];
       if (isDelegateInvite) {
         const turma = delegateClassOf(student);
-        const counts = turma ? await countClassDelegates(turma, studentNumber) : { active: 0, pending: 0 };
+        const [counts, classmates, studentInvite] = await Promise.all([
+          turma ? countClassDelegates(turma, studentNumber) : Promise.resolve({ active: 0, pending: 0 }),
+          turma ? prisma.student.count({ where: { classCode: turma.classCode, curricularYear: turma.curricularYear, academicYear: turma.academicYear, deletedAt: null } }) : Promise.resolve(0),
+          prisma.eventTeamCredential.findFirst({
+            where: { token: { startsWith: "bulk_nucleo_" }, status: { notIn: ["REVOKED", "DISABLED"] } },
+            select: { token: true },
+          }),
+        ]);
         const delegates = counts.active + counts.pending;
-        delegate = { classLabel: turma?.label ?? null, delegates, limit: DELEGATES_PER_CLASS, available: Boolean(turma) && delegates < DELEGATES_PER_CLASS };
+        delegate = {
+          classLabel: turma?.label ?? null,
+          classCode: turma?.classCode ?? null,
+          curricularYear: turma?.curricularYear ?? null,
+          academicYear: turma?.academicYear ?? null,
+          classmates,
+          delegates,
+          limit: DELEGATES_PER_CLASS,
+          available: Boolean(turma) && delegates < DELEGATES_PER_CLASS,
+          studentInviteToken: studentInvite?.token ?? null,
+        };
       }
 
       const { registrationSource: _registrationSource, classCode: _classCode, curricularYear: _curricularYear, academicYear: _academicYear, ...publicStudent } = student;
@@ -3951,6 +3973,91 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         members: [],
         claimOptions: serializeNucleusClaimOptions(),
         pendingClaim: pendingClaim ? serializeNucleusClaim(pendingClaim) : null,
+      };
+    });
+
+    // D04/D05: the delegate's class, with the Núcleo applications of classmates (read only).
+    protectedApp.get("/invitations/:token/delegate-class", {
+      schema: {
+        tags: ["Team Credentials"],
+        params: z.object({ token: z.string().min(8) }),
+        response: {
+          200: z.object({
+            classLabel: z.string(),
+            classCode: z.string(),
+            curricularYear: z.string().nullable(),
+            academicYear: z.string().nullable(),
+            course: z.string().nullable(),
+            classmates: z.number(),
+            myClaimStatus: z.string().nullable(),
+            messaging: z.object({ whatsapp: z.string(), sms: z.string(), requestedAt: z.string().nullable() }),
+            applications: z.array(z.object({
+              id: z.number(),
+              name: z.string(),
+              studentNumber: z.string(),
+              team: z.string(),
+              role: z.string(),
+              status: z.string(),
+              submittedAt: z.string(),
+            })),
+          }),
+          401: z.object({ message: z.string() }),
+          403: z.object({ message: z.string() }),
+          404: z.object({ message: z.string() }),
+        },
+      },
+    }, async (request, reply) => {
+      const params = z.object({ token: z.string() }).parse(request.params);
+      const studentNumber = request.student?.studentNumber;
+      if (!studentNumber) return reply.code(401).send({ message: "Inicia sessão com a conta da Secretaria." });
+      if (!isDelegateInvitationToken(params.token)) return reply.code(404).send({ message: "Convite de delegado não encontrado." });
+
+      const [student, myClaim, membership] = await Promise.all([
+        prisma.student.findFirst({ where: { studentNumber, deletedAt: null }, select: { course: true, classCode: true, curricularYear: true, academicYear: true } }),
+        prisma.teamMembershipClaim.findFirst({
+          where: { studentNumber, requestedRole: DELEGATE_ROLE, status: { in: ["PENDING_REVIEW", "APPROVED"] } },
+          orderBy: [{ updatedAt: "desc" }],
+        }),
+        prisma.teamMembership.findFirst({ where: { studentNumber, category: "NUCLEO", role: DELEGATE_ROLE, status: "ACTIVE" } }),
+      ]);
+      const turma = delegateClassOf(student);
+      if (!turma || (!myClaim && !membership)) {
+        return reply.code(403).send({ message: "A área da turma fica disponível depois de enviar o pedido de delegado." });
+      }
+
+      const classmates = await prisma.student.findMany({
+        where: { classCode: turma.classCode, curricularYear: turma.curricularYear, academicYear: turma.academicYear, deletedAt: null },
+        select: { studentNumber: true, name: true },
+      });
+      const numbers = classmates.map((item) => item.studentNumber).filter((number) => number !== studentNumber);
+      const claims = numbers.length ? await prisma.teamMembershipClaim.findMany({
+        where: { studentNumber: { in: numbers }, status: { in: ["PENDING_REVIEW", "APPROVED", "REJECTED"] } },
+        orderBy: [{ updatedAt: "desc" }],
+        select: { id: true, studentNumber: true, officialName: true, requestedTeam: true, requestedRole: true, status: true, createdAt: true },
+      }) : [];
+      const names = new Map(classmates.map((item) => [item.studentNumber, item.name]));
+      const latest = new Map<string, (typeof claims)[number]>();
+      for (const claim of claims) if (!latest.has(claim.studentNumber)) latest.set(claim.studentNumber, claim);
+
+      return {
+        classLabel: turma.label,
+        classCode: turma.classCode,
+        curricularYear: turma.curricularYear,
+        academicYear: turma.academicYear,
+        course: student?.course ?? null,
+        classmates: classmates.length,
+        myClaimStatus: membership ? "APPROVED" : myClaim?.status ?? null,
+        // Messages to the class need an authorization per channel; none is granted yet, so both stay in review.
+        messaging: { whatsapp: "REVIEW", sms: "REVIEW", requestedAt: (myClaim?.createdAt ?? membership?.createdAt)?.toISOString() ?? null },
+        applications: [...latest.values()].map((claim) => ({
+          id: claim.id,
+          name: claim.officialName ?? names.get(claim.studentNumber) ?? `Estudante ${claim.studentNumber}`,
+          studentNumber: claim.studentNumber,
+          team: claim.requestedTeam,
+          role: claim.requestedRole,
+          status: claim.status,
+          submittedAt: claim.createdAt.toISOString(),
+        })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
       };
     });
 

@@ -1466,7 +1466,10 @@ export interface TeamCredentialNucleusContext {
     | null;
   isBulk?: boolean;
   /** Present on the class-delegate invitation: the student's class and how many delegates it already has. */
-  delegate?: { classLabel: string | null; delegates: number; limit: number; available: boolean };
+  delegate?: {
+    classLabel: string | null; classCode: string | null; curricularYear: string | null; academicYear: string | null;
+    classmates: number; delegates: number; limit: number; available: boolean; studentInviteToken: string | null;
+  };
   alreadyClaimed?: boolean;
   claimedCredential?: TeamCredentialMember | null;
   members: TeamMembership[];
@@ -1490,6 +1493,18 @@ export interface BulkInvitationResponse {
   totalMembers: number;
   claimed: number;
   pending: number;
+}
+
+export interface DelegateClassResponse {
+  classLabel: string;
+  classCode: string;
+  curricularYear: string | null;
+  academicYear: string | null;
+  course: string | null;
+  classmates: number;
+  myClaimStatus: string | null;
+  messaging: { whatsapp: string; sms: string; requestedAt: string | null };
+  applications: { id: number; name: string; studentNumber: string; team: string; role: string; status: string; submittedAt: string }[];
 }
 
 export interface BulkDelegateInvitationResponse {
@@ -4329,6 +4344,8 @@ export const api = {
           body: JSON.stringify(data),
         },
       ),
+    delegateClass: (token: string) =>
+      request<DelegateClassResponse>(`/team-credentials/invitations/${encodeURIComponent(token)}/delegate-class`),
     nucleusContext: (token: string) =>
       request<TeamCredentialNucleusContext>(
         `/team-credentials/invitations/${encodeURIComponent(token)}/nucleus-context`,
