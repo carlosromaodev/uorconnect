@@ -144,16 +144,52 @@ function Drift() {
 }
 
 /** Cover of a project: an event photo when there is one, otherwise the initials over its colour. */
-function Cover({ project, memorial, style, initialsSize, size = "small", eager = false }: { project: MemorialProject; memorial: Memorial; style?: CSSProperties; initialsSize?: number; size?: PhotoSize; eager?: boolean }) {
+/** Brand gradients of the design for projects without a photo. */
+const COVER_GRADIENTS = [
+  "linear-gradient(150deg,#E8935A 0%,#B85E36 55%,#5B3426 100%)",
+  "linear-gradient(150deg,#D8784A 0%,#8F4A2B 60%,#2E2320 100%)",
+  "linear-gradient(150deg,#F2B88C 0%,#C96A3D 50%,#6B3A28 100%)",
+];
+
+/**
+ * Cover of a project: its event photo or team cover when there is one; otherwise the design's
+ * brand cover (gradient, slow rings, dot grid, large initials and, on big covers, logo and area · course).
+ */
+function Cover({ project, memorial, style, initialsSize, size = "small", eager = false, brand = "compact", brandTop = 62 }: {
+  project: MemorialProject; memorial: Memorial; style?: CSSProperties; initialsSize?: number; size?: PhotoSize; eager?: boolean;
+  brand?: "full" | "compact"; brandTop?: number;
+}) {
   const [failed, setFailed] = useState(false);
   const cover = coverOf(project, memorial);
   const src = cover ? sized(cover, size) : null;
+  const showBrand = !src || failed;
   return (
-    <div className="m-cover" style={{ "--c": colorAt(project.id), ...style } as CSSProperties}>
-      {!src || failed ? <span className="m-cover-initials" style={initialsSize ? { fontSize: initialsSize } : undefined} aria-hidden="true">{initials(project.name)}</span> : null}
-      {src && !failed ? <img className="m-img" src={src} alt="" decoding="async" loading={eager ? "eager" : "lazy"} draggable={false} onError={() => setFailed(true)} /> : null}
+    <div className={`m-cover${showBrand ? ` is-brand is-${brand}` : ""}`} style={{ "--cg": COVER_GRADIENTS[project.id % COVER_GRADIENTS.length], ...style } as CSSProperties}>
+      {showBrand ? (
+        <>
+          <span className="m-cov-ring" aria-hidden="true" />
+          <span className="m-cov-pulse" aria-hidden="true" />
+          <span className="m-cov-glow" aria-hidden="true" />
+          <span className="m-cov-dots" aria-hidden="true" />
+          <span className="m-cov-ini" aria-hidden="true" style={{ fontSize: initialsSize ?? 64, top: brand === "full" ? brandTop : undefined }}>{initials(project.name)}</span>
+          {brand === "full" ? (
+            <>
+              <img className="m-cov-logo" src="/memorial/logo-white.svg" alt="" style={{ top: brandTop > 62 ? 60 : 18 }} />
+              <span className="m-cov-label" style={{ top: brandTop > 62 ? brandTop + 40 : brandTop + (initialsSize ?? 170) * 0.68 }}><i />{project.area}{project.course ? ` · ${project.course}` : ""}</span>
+            </>
+          ) : null}
+        </>
+      ) : (
+        <img className="m-img" src={src} alt="" decoding="async" loading={eager ? "eager" : "lazy"} draggable={false} onError={() => setFailed(true)} />
+      )}
     </div>
   );
+}
+
+/** Projects with a photo first (keeping their vote order), then the rest by votes. */
+function withPhotosFirst(projects: MemorialProject[], memorial: Memorial) {
+  const withPhoto = projects.filter((project) => coverOf(project, memorial));
+  return [...withPhoto, ...projects.filter((project) => !coverOf(project, memorial))];
 }
 
 function initials(name: string) {
@@ -273,7 +309,7 @@ function HomeScreen({ memorial }: { memorial: Memorial }) {
         <div className="m-rail" style={{ animation: "mUp .6s .2s cubic-bezier(.2,.7,.2,1) both" }}>
           {top.map((project) => (
             <Link key={project.id} to={`/projetos/${project.id}`} className="m-topcard">
-              <div><Cover project={project} memorial={memorial} /><span className="m-rankpill">#{project.rank}</span></div>
+              <div><Cover project={project} memorial={memorial} initialsSize={96} /><span className="m-rankpill">#{project.rank}</span></div>
               <div>
                 <b>{project.name}</b>
                 <span className="m-votes"><IconHeart size={13} color="#F7862A" />{fmt(project.votes)} votos</span>
@@ -294,7 +330,7 @@ function HomeScreen({ memorial }: { memorial: Memorial }) {
 /* ---------- M03 Deck ---------- */
 
 function DeckScreen({ memorial }: { memorial: Memorial }) {
-  const projects = memorial.projects.slice(0, 10);
+  const projects = withPhotosFirst(memorial.projects, memorial).slice(0, 10);
   const n = projects.length;
   const [pc, setPc] = useState(0);
   const [open, setOpen] = useState(false);
@@ -339,7 +375,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
             const tr = k === 0 && drag.dragging ? "none" : "transform .8s cubic-bezier(.2,.85,.2,1),opacity .6s,filter .7s";
             return (
               <article key={project.id} className="m-deck-card" aria-hidden={k !== 0} style={{ transform: tf, opacity: op, zIndex: z, filter: fl, transition: tr }}>
-                <Cover project={project} memorial={memorial} initialsSize={72} size="large" eager={(i - pc + n) % n < 3} style={{ transform: `scale(${is}) translateX(${ix})`, transition: "transform 1.4s cubic-bezier(.2,.8,.2,1)" }} />
+                <Cover project={project} memorial={memorial} initialsSize={170} brand="full" size="large" eager={(i - pc + n) % n < 3} style={{ transform: `scale(${is}) translateX(${ix})`, transition: "transform 1.4s cubic-bezier(.2,.8,.2,1)" }} />
                 <span className="m-pills"><span>#{project.rank}</span><span>{project.typeLabel}</span></span>
                 <div className="m-deck-copy" style={{ transform: `translateY(${ty})`, opacity: to }}>
                   <h2>{project.name}</h2>
@@ -366,7 +402,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
         style={{ pointerEvents: open ? "auto" : "none", clipPath: open ? "inset(0px 0px 0px 0px round 0px)" : clip, opacity: open ? 1 : 0, transition: `clip-path .9s cubic-bezier(.7,0,.2,1), opacity 0s ${open ? "0s" : ".9s"}` }}>
         <div className="m-overlay-inner">
           <div className="m-overlay-photo">
-            <Cover project={current} memorial={memorial} initialsSize={96} size="large" style={{ transform: `scale(${open ? 1 : 1.2})`, transition: "transform 1.6s cubic-bezier(.16,1,.3,1)" }} />
+            <Cover project={current} memorial={memorial} initialsSize={220} brand="full" brandTop={110} size="large" style={{ transform: `scale(${open ? 1 : 1.2})`, transition: "transform 1.6s cubic-bezier(.16,1,.3,1)" }} />
           </div>
           <button type="button" className="m-overlay-close" onClick={() => setOpen(false)} aria-label="Fechar" style={{ opacity: open ? 1 : 0 }}><IconClose size={18} color="#fff" width={2} /></button>
           <div className="m-overlay-body">
@@ -421,7 +457,7 @@ function ListScreen({ memorial }: { memorial: Memorial }) {
   }, [memorial.projects]);
   const leader = memorial.projects[0]?.votes || 1;
 
-  const list = memorial.projects.filter((project) => {
+  const list = withPhotosFirst(memorial.projects, memorial).filter((project) => {
     if (filters.term) {
       const text = normalize(`${project.name} ${project.area} ${project.members.map((member) => member.name).join(" ")}`);
       if (!text.includes(normalize(filters.term))) return false;
@@ -447,7 +483,7 @@ function ListScreen({ memorial }: { memorial: Memorial }) {
           {list.map((project, index) => (
             <Link key={project.id} to={`/projetos/${project.id}`} className="m-row" style={{ animationDelay: `${Math.min(index, 8) * 0.04}s` }}>
               <div className="m-row-cover">
-                <Cover project={project} memorial={memorial} />
+                <Cover project={project} memorial={memorial} initialsSize={64} />
                 {project.rank <= 3 ? <span className="m-row-badge" title={`${project.rank}.º mais votado`}><IconTrophy size={13} color="#14171c" width={2} /></span> : null}
               </div>
               <div className="m-row-body">
@@ -542,7 +578,7 @@ function DetailScreen({ memorial }: { memorial: Memorial }) {
     <div className="m-detail">
       <Drift />
       <div className="m-detail-hero">
-        <Cover project={project} memorial={memorial} initialsSize={88} size="large" eager />
+        <Cover project={project} memorial={memorial} initialsSize={200} brand="full" brandTop={100} size="large" eager />
         <div className="m-detail-wrap">
           <div className="m-detail-bar">
             <button type="button" className="m-back" aria-label="Voltar" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/projetos/todos"))}><IconArrowLeft size={18} color="#fff" /></button>
@@ -830,7 +866,7 @@ function AwardsScreen({ memorial }: { memorial: Memorial }) {
         <div className="m-podium">
           {podium.map(({ project, place, delay, step, stepDelay }) => project ? (
             <Link key={project.id} to={`/projetos/${project.id}`} style={{ animationDelay: `${delay}s` }}>
-              <span className={`m-podium-photo${place === 1 ? " is-first" : ""}`}><Cover project={project} memorial={memorial} /></span>
+              <span className={`m-podium-photo${place === 1 ? " is-first" : ""}`}><Cover project={project} memorial={memorial} initialsSize={56} /></span>
               <b>{project.name}</b>
               <small>{fmt(project.votes)} votos</small>
               <span className={`m-step${place === 1 ? " is-1" : ""}`} style={{ height: step, animationDelay: `${stepDelay}s` }}>{place}</span>
