@@ -44,9 +44,16 @@ export const share = (part: number, whole: number) => (whole ? part / whole : 0)
 
 /** Resized WebP copy of an event photo: 480px for cards and thumbnails, 1080px for full-width views. */
 export type PhotoSize = "small" | "large";
+/** Team covers recovered from the May backups, copied to the CDN (public/memorial/covers) so they skip the API. */
+const CDN_COVERS = new Set([
+  "39a273a3-a5bf-4589-b09b-5dfd6c257afa", "3be5a706-891d-4eed-90b3-b843275444c8", "445c7306-444f-4858-a991-ee08c40de32b",
+  "5aa52e8a-b73e-4366-8e56-e2336444fa8f", "75021243-ddf7-425c-8e09-fe2a7982061c",
+]);
 export function sized(url: string, size: PhotoSize = "small") {
   const match = /^\/memorial\/(f\d+)\.jpeg$/.exec(url);
-  return match ? `/memorial/${match[1]}-${size === "small" ? 480 : 1080}.webp` : url;
+  if (match) return `/memorial/${match[1]}-${size === "small" ? 480 : 1080}.webp`;
+  const banner = /^\/api\/media\/files\/submission-banners\/\d{4}\/\d{2}\/([0-9a-f-]{36})\.webp$/.exec(url);
+  return banner && CDN_COVERS.has(banner[1]) ? `/memorial/covers/${banner[1]}.webp` : url;
 }
 
 /** The project's chosen event photo (marked as cover in the catalog); otherwise the banner the team uploaded. */
