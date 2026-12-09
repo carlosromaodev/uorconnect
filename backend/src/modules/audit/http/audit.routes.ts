@@ -124,6 +124,7 @@ const auditActionLabels: Record<string, string> = {
   "submission.update_type": "Tipo da candidatura atualizado",
   "team_credential.auto_create": "Credencial criada automaticamente",
   "team_credential.bulk_invitation": "Convite coletivo de credenciais gerado",
+  "team_credential.bulk_delegate_invitation": "Convite de delegados de turma gerado",
   "team_credential.claim_rejected": "Pedido de credencial recusado",
   "team_credential.create": "Credencial criada",
   "team_credential.disable": "Credencial desativada",

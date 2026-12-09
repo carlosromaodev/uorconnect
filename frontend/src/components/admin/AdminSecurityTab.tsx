@@ -53,7 +53,7 @@ import { Input } from "@/components/ui/input";
 import { AdminBulkSmsAction } from "@/components/admin/AdminBulkSmsAction";
 import { ContextualSmsAction } from "@/components/admin/ContextualSmsAction";
 import { toast } from "@/components/ui/sonner";
-import { api, type AdminAccessConflict, type AdminAuthorizedStudent, type BulkInvitationResponse, type CredentialPrintBatch, type CredentialPrintBatchGenericInput, type CredentialPrintBatchInput, type CredentialPrintBatchNominalInput, type CredentialPrintTemplate, type CredentialPrintTemplateInput, type TeamCredentialIncompleteProfiles, type TeamCredentialInput, type TeamCredentialMember, type TeamCredentialMembershipMatchOverview, type TeamCredentialOverview, type TeamCredentialPassDuplexMode, type TeamCredentialPassOptions, type TeamCredentialPassPrintMode, type TeamMembership, type TeamMembershipClaim, type TeamMembershipClaimOverview, type TeamMembershipInput, type TeamMembershipOverview, type TeamMembershipSearchResult, type TeamProfilePreset } from "@/lib/api";
+import { api, type AdminAccessConflict, type AdminAuthorizedStudent, type BulkDelegateInvitationResponse, type BulkInvitationResponse, type CredentialPrintBatch, type CredentialPrintBatchGenericInput, type CredentialPrintBatchInput, type CredentialPrintBatchNominalInput, type CredentialPrintTemplate, type CredentialPrintTemplateInput, type TeamCredentialIncompleteProfiles, type TeamCredentialInput, type TeamCredentialMember, type TeamCredentialMembershipMatchOverview, type TeamCredentialOverview, type TeamCredentialPassDuplexMode, type TeamCredentialPassOptions, type TeamCredentialPassPrintMode, type TeamMembership, type TeamMembershipClaim, type TeamMembershipClaimOverview, type TeamMembershipInput, type TeamMembershipOverview, type TeamMembershipSearchResult, type TeamProfilePreset } from "@/lib/api";
 import { downloadBlobFile } from "@/lib/student-documents";
 
 type AdminSecurityTabProps = {
@@ -837,6 +837,7 @@ export default function AdminSecurityTab({
   const [memberSearchResults, setMemberSearchResults] = useState<TeamMembershipSearchResult[] | null>(null);
   const [memberSearchBusy, setMemberSearchBusy] = useState(false);
   const [bulkInvitation, setBulkInvitation] = useState<BulkInvitationResponse | null>(null);
+  const [delegateInvitation, setDelegateInvitation] = useState<BulkDelegateInvitationResponse | null>(null);
   const [bulkExpositorInvitation, setBulkExpositorInvitation] = useState<{ token: string; url: string; totalExpositors: number; claimed: number; pending: number } | null>(null);
   const [teamFilter, setTeamFilter] = useState<string>("all");
   const [passPrintMode, setPassPrintMode] = useState<TeamCredentialPassPrintMode>("color");
@@ -1188,6 +1189,20 @@ export default function AdminSecurityTab({
 	      toast.success(`Link coletivo copiado! ${result.claimed} aprovada(s), ${result.pending} pendente(s).`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Falha ao gerar link coletivo.");
+    } finally {
+      setCredentialBusyKey(null);
+    }
+  };
+
+  const handleDelegateInvitation = async () => {
+    setCredentialBusyKey("credentials-bulk-delegate");
+    try {
+      const result = await api.teamCredentials.bulkDelegateInvitation();
+      setDelegateInvitation(result);
+      await navigator.clipboard.writeText(result.url);
+      toast.success(`Link de delegados copiado! ${result.claimed} aprovado(s), ${result.pending} pendente(s). Máximo ${result.limitPerClass} por turma.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao gerar o convite de delegados.");
     } finally {
       setCredentialBusyKey(null);
     }
@@ -1827,6 +1842,10 @@ export default function AdminSecurityTab({
                   {credentialBusyKey === "credentials-bulk" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Link2 className="mr-2 h-4 w-4" />}
                   Link coletivo
                 </Button>
+                <Button variant="outline" className="uor-action-button border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100" disabled={credentialBusyKey === "credentials-bulk-delegate"} onClick={() => void handleDelegateInvitation()}>
+                  {credentialBusyKey === "credentials-bulk-delegate" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GraduationCap className="mr-2 h-4 w-4" />}
+                  Convidar delegado
+                </Button>
                 <Button variant="outline" className="uor-action-button border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-100" disabled={credentialBusyKey === "credentials-load"} onClick={() => void loadTeamCredentials()}>
                   <RefreshCw className={`mr-2 h-4 w-4 ${credentialBusyKey === "credentials-load" ? "animate-spin" : ""}`} />
                   Atualizar
@@ -2178,6 +2197,37 @@ export default function AdminSecurityTab({
                 </p>
               </div>
               <Button variant="outline" className="uor-action-button border-cyan-200 bg-white text-cyan-900 hover:bg-cyan-100" onClick={() => void handleCopyCredentialLink(bulkInvitation.url)}>
+                <Copy className="mr-2 h-4 w-4" />
+                Copiar link
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {delegateInvitation && (
+          <div className="uor-vital-card rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 text-amber-950">
+            <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
+              <div className="min-w-0">
+                <p className="text-sm font-bold">Convite de delegados de turma</p>
+                <p className="mt-1 break-all font-mono text-xs text-amber-800">{delegateInvitation.url}</p>
+                <p className="mt-2 text-xs text-amber-800">
+                  Quem entra por este link fica com o papel e as permissões de delegado da sua turma (lida da Secretaria). Máximo {delegateInvitation.limitPerClass} delegados por turma, contando os pedidos em análise.
+                </p>
+                <p className="mt-1 text-xs text-amber-700">
+                  {delegateInvitation.claimed} aprovado(s)
+                  {delegateInvitation.pending > 0 && ` · ${delegateInvitation.pending} pedido(s) em análise`}
+                </p>
+                {delegateInvitation.classes.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {delegateInvitation.classes.map((item) => (
+                      <span key={item.label} className="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[11px] text-amber-900">
+                        {item.label} · {item.delegates}/{delegateInvitation.limitPerClass}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <Button variant="outline" className="uor-action-button border-amber-200 bg-white text-amber-900 hover:bg-amber-100" onClick={() => void handleCopyCredentialLink(delegateInvitation.url)}>
                 <Copy className="mr-2 h-4 w-4" />
                 Copiar link
               </Button>

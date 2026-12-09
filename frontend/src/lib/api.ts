@@ -1465,6 +1465,8 @@ export interface TeamCredentialNucleusContext {
     | "partial"
     | null;
   isBulk?: boolean;
+  /** Present on the class-delegate invitation: the student's class and how many delegates it already has. */
+  delegate?: { classLabel: string | null; delegates: number; limit: number; available: boolean };
   alreadyClaimed?: boolean;
   claimedCredential?: TeamCredentialMember | null;
   members: TeamMembership[];
@@ -1488,6 +1490,15 @@ export interface BulkInvitationResponse {
   totalMembers: number;
   claimed: number;
   pending: number;
+}
+
+export interface BulkDelegateInvitationResponse {
+  token: string;
+  url: string;
+  claimed: number;
+  pending: number;
+  limitPerClass: number;
+  classes: { label: string; delegates: number }[];
 }
 
 export interface ExpositorSubmissionItem {
@@ -4281,6 +4292,8 @@ export const api = {
           method: "POST",
         },
       ),
+    bulkDelegateInvitation: () =>
+      request<BulkDelegateInvitationResponse>("/team-credentials/admin/bulk-delegate-invitation", { method: "POST" }),
     importExpositors: () =>
       request<{ created: number; updated: number; skipped: number; membershipsCreated: number }>(
         "/team-credentials/admin/import-expositors",

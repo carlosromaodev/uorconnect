@@ -444,6 +444,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
 }
 
 function InvitationFlow({ token, member }: { token: string; member: TeamCredentialMember }) {
+  const isDelegateInvite = token.startsWith("bulk_delegado_");
   const location = useLocation();
   const url = new URL(location.pathname, window.location.origin);
   const [handoff, setHandoff] = useState(true);
@@ -525,8 +526,8 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
       <div className="nucleus-invite-card">
         <span className="nucleus-invite-wave" aria-hidden="true" />
         <span className="nucleus-invite-shine" aria-hidden="true" />
-        <div className="nucleus-invite-meta"><span className="nucleus-chip">{token.startsWith("bulk_nucleo_") ? "Convite coletivo" : "Convite pessoal"}</span><span>N.º {token.slice(-4).toUpperCase()}</span></div>
-        <p className="nucleus-eyebrow">Convite para integrar</p>
+        <div className="nucleus-invite-meta"><span className="nucleus-chip">{isDelegateInvite ? "Convite de delegado" : token.startsWith("bulk_nucleo_") ? "Convite coletivo" : "Convite pessoal"}</span><span>N.º {token.slice(-4).toUpperCase()}</span></div>
+        <p className="nucleus-eyebrow">{isDelegateInvite ? "Delegados de turma" : "Convite para integrar"}</p>
         <h1>{nucleusName}</h1>
         <div className="nucleus-invite-areas">
           {preview && preview.sample.length > 0 ? <div className="nucleus-invite-stack nucleus-invite-people" aria-hidden="true">
@@ -548,7 +549,9 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
           </>}
         </div>
       </div>
-      <div className="nucleus-heading"><h2>Entre para a equipa como novo membro</h2><p>Confirme a identidade, escolha a sua área e receba o passe do Núcleo.</p></div>
+      {isDelegateInvite
+        ? <div className="nucleus-heading"><h2>Entre no Núcleo e acompanhe a sua turma</h2><p>Faz a mesma inscrição que os colegas. A Secretaria confirma a sua turma; cada turma tem no máximo dois delegados.</p></div>
+        : <div className="nucleus-heading"><h2>Entre para a equipa como novo membro</h2><p>Confirme a identidade, escolha a sua área e receba o passe do Núcleo.</p></div>}
       <div className="nucleus-bottom">
         <button className="nucleus-button nucleus-primary-action" onClick={() => setAccepted(true)}>Aceitar o convite <NucleusArrow /></button>
         <Link className="nucleus-text-link" to="/">Este convite não é para mim</Link>
@@ -587,6 +590,14 @@ function InvitationFlow({ token, member }: { token: string; member: TeamCredenti
       <ul><li><span className="nucleus-check-badge"><Check size={13} strokeWidth={2.6} /></span> Conta da Secretaria confirmada</li><li><span className="nucleus-check-badge"><Check size={13} strokeWidth={2.6} /></span> Curso e ano lidos</li><li><span className="nucleus-spinner" /> A preparar a tomada de posse</li></ul>
     </section>
   </NucleusLayout>;
+  if (context.delegate && !context.delegate.available && !claim && !context.claimedCredential) {
+    return <NucleusLayout screen="B15"><Problem
+      title={context.delegate.classLabel ? `A turma ${context.delegate.classLabel} já tem ${context.delegate.limit} delegados` : "Não encontrámos a sua turma"}
+      description={context.delegate.classLabel
+        ? "Cada turma pode ter no máximo dois delegados, contando os pedidos em análise. Se for membro do Núcleo, use o link coletivo."
+        : "A Secretaria não indica a sua turma, por isso não pode entrar como delegado. Pode inscrever-se como estudante pelo link coletivo do Núcleo."}
+      onRetry={clearSession} /></NucleusLayout>;
+  }
   if ((claim && claim.status !== "CANCELED") || context.claimedCredential) {
     return <ClaimOutcome context={context} claim={claim} credential={context.claimedCredential} academic={years} retry={() => setClaim(null)} />;
   }

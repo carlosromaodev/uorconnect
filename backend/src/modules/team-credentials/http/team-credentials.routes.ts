@@ -818,6 +818,12 @@ const nucleusInvitationContextSchema = z.object({
   suggestedTeamMembershipId: z.number().nullable(),
   suggestedMatchConfidence: z.enum(["studentNumber", "exact", "firstLast", "partial"]).nullable(),
   isBulk: z.boolean().optional(),
+  delegate: z.object({
+    classLabel: z.string().nullable(),
+    delegates: z.number(),
+    limit: z.number(),
+    available: z.boolean(),
+  }).optional(),
   alreadyClaimed: z.boolean().optional(),
   claimedCredential: memberResponseSchema.optional().nullable(),
   members: z.array(teamMembershipResponseSchema),
@@ -1506,6 +1512,44 @@ function resolveNucleusMembershipPermissions(input: {
     ...areaPermissions,
     ...explicitPermissions,
   ];
+}
+
+// Class delegates ("delegados de turma") join the Núcleo through their own collective link.
+// They make the same enrollment as their colleagues and keep the delegate role; each class
+// (course code, curricular year and academic year from the Secretaria) has at most two.
+const DELEGATE_TOKEN_PREFIX = "bulk_delegado_";
+const DELEGATE_ROLE = "Delegado de turma";
+const DELEGATE_ACCESS_LEVEL = "Delegado";
+const DELEGATES_PER_CLASS = 2;
+
+type DelegateClass = { classCode: string; curricularYear: string | null; academicYear: string | null; label: string };
+
+export function isDelegateInvitationToken(token: string) {
+  return token.startsWith(DELEGATE_TOKEN_PREFIX);
+}
+
+export function delegateClassOf(student: { classCode?: string | null; curricularYear?: string | null; academicYear?: string | null } | null): DelegateClass | null {
+  const classCode = student?.classCode?.trim();
+  if (!classCode) return null;
+  const curricularYear = student?.curricularYear?.trim() || null;
+  const academicYear = student?.academicYear?.trim() || null;
+  const label = [classCode, curricularYear ? `${curricularYear}.º ano` : null, academicYear].filter(Boolean).join(" · ");
+  return { classCode, curricularYear, academicYear, label };
+}
+
+/** Active delegates plus delegate requests still in review for a class, leaving one student out. */
+async function countClassDelegates(turma: DelegateClass, excludeStudentNumber?: string | null) {
+  const classmates = await prisma.student.findMany({
+    where: { classCode: turma.classCode, curricularYear: turma.curricularYear, academicYear: turma.academicYear, deletedAt: null },
+    select: { studentNumber: true },
+  });
+  const numbers = classmates.map((item) => item.studentNumber).filter((number) => number !== excludeStudentNumber);
+  if (!numbers.length) return { active: 0, pending: 0 };
+  const [active, pending] = await Promise.all([
+    prisma.teamMembership.count({ where: { category: "NUCLEO", role: DELEGATE_ROLE, status: "ACTIVE", studentNumber: { in: numbers } } }),
+    prisma.teamMembershipClaim.count({ where: { status: "PENDING_REVIEW", requestedRole: DELEGATE_ROLE, studentNumber: { in: numbers } } }),
+  ]);
+  return { active, pending };
 }
 
 function buildNucleusClaimSelection(areaKey: string, functionKey?: string | null) {
@@ -3811,7 +3855,8 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         return reply.code(401).send({ message: "Inicia sessão com estudante UOR para continuar." });
       }
 
-      const isBulk = params.token.startsWith("bulk_nucleo_");
+      const isDelegateInvite = isDelegateInvitationToken(params.token);
+      const isBulk = params.token.startsWith("bulk_nucleo_") || isDelegateInvite;
       const testMode = isNucleusTestStudent(opts.env.NUCLEUS_TEST_STUDENT_NUMBERS, studentNumber);
 
       const [credential, student, latestClaim] = await Promise.all([
@@ -3828,6 +3873,9 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
             avatarUrl: true,
             academicSyncedAt: true,
             registrationSource: true,
+            classCode: true,
+            curricularYear: true,
+            academicYear: true,
           },
         }),
         prisma.teamMembershipClaim.findFirst({
@@ -3866,7 +3914,7 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
             where: { teamMembershipId: existingMembership.id, status: { in: ["PROFILE_READY", "ACTIVE", "ISSUED"] } },
           });
           if (existingCredential) {
-            const { registrationSource: _registrationSource, ...publicStudent } = student;
+            const { registrationSource: _registrationSource, classCode: _classCode, curricularYear: _curricularYear, academicYear: _academicYear, ...publicStudent } = student;
             return {
               student: { ...publicStudent, academicSyncedAt: student.academicSyncedAt?.toISOString() ?? null },
               suggestedTeamMembershipId: null,
@@ -3882,7 +3930,15 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         }
       }
 
-      const { registrationSource: _registrationSource, ...publicStudent } = student;
+      let delegate: { classLabel: string | null; delegates: number; limit: number; available: boolean } | undefined;
+      if (isDelegateInvite) {
+        const turma = delegateClassOf(student);
+        const counts = turma ? await countClassDelegates(turma, studentNumber) : { active: 0, pending: 0 };
+        const delegates = counts.active + counts.pending;
+        delegate = { classLabel: turma?.label ?? null, delegates, limit: DELEGATES_PER_CLASS, available: Boolean(turma) && delegates < DELEGATES_PER_CLASS };
+      }
+
+      const { registrationSource: _registrationSource, classCode: _classCode, curricularYear: _curricularYear, academicYear: _academicYear, ...publicStudent } = student;
       return {
         student: {
           ...publicStudent,
@@ -3891,6 +3947,7 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         suggestedTeamMembershipId: null,
         suggestedMatchConfidence: null,
         isBulk: isBulk || undefined,
+        delegate,
         members: [],
         claimOptions: serializeNucleusClaimOptions(),
         pendingClaim: pendingClaim ? serializeNucleusClaim(pendingClaim) : null,
@@ -3985,6 +4042,19 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
 
       if (existingApproved?.credentialId && !isNucleusTestStudent(opts.env.NUCLEUS_TEST_STUDENT_NUMBERS, studentNumber)) {
         return reply.code(409).send({ message: "Já existe uma tomada de posse aprovada para este estudante." });
+      }
+
+      const isDelegateInvite = isDelegateInvitationToken(params.token);
+      if (isDelegateInvite) {
+        const turma = delegateClassOf(student);
+        if (!turma) {
+          return reply.code(403).send({ message: "A Secretaria não indica a sua turma, por isso não pode entrar como delegado. Use o link coletivo do Núcleo." });
+        }
+        const counts = await countClassDelegates(turma, studentNumber);
+        if (counts.active + counts.pending >= DELEGATES_PER_CLASS) {
+          return reply.code(409).send({ message: `A turma ${turma.label} já tem ${DELEGATES_PER_CLASS} delegados (aprovados ou em análise).` });
+        }
+        Object.assign(selection, { requestedRole: DELEGATE_ROLE, requestedAccessLevel: DELEGATE_ACCESS_LEVEL });
       }
 
       const storedPhotoUrl = await persistMediaValue(opts.env, normalizeOptional(body.photoUrl), {
@@ -5039,6 +5109,21 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
       const fullName = normalizeOptional(claim.officialName) ?? `Estudante ${claim.studentNumber}`;
       const nameParts = splitFullName(fullName);
 
+      let mandateLabel: string | undefined;
+      if (role === DELEGATE_ROLE) {
+        const claimStudent = await prisma.student.findFirst({
+          where: { studentNumber: claim.studentNumber },
+          select: { classCode: true, curricularYear: true, academicYear: true },
+        });
+        const turma = delegateClassOf(claimStudent);
+        if (!turma) return reply.code(409).send({ message: "O estudante não tem turma na Secretaria; não pode ser delegado." });
+        const counts = await countClassDelegates(turma, claim.studentNumber);
+        if (counts.active >= DELEGATES_PER_CLASS) {
+          return reply.code(409).send({ message: `A turma ${turma.label} já tem ${DELEGATES_PER_CLASS} delegados aprovados.` });
+        }
+        mandateLabel = `Delegado ${turma.label}`;
+      }
+
       const existingMembership = claim.teamMembershipId
         ? await prisma.teamMembership.findUnique({ where: { id: claim.teamMembershipId } })
         : await prisma.teamMembership.findFirst({
@@ -5064,6 +5149,7 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
               accessLevel,
               permissions,
               status: "ACTIVE",
+              ...(mandateLabel ? { mandateLabel } : {}),
               source: existingMembership.source === "MANUAL" ? "NUCLEO_CLAIM" : existingMembership.source,
               ...membershipVerificationData(actorStudentNumber, now),
               version: { increment: 1 },
@@ -5081,6 +5167,7 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
               accessLevel,
               permissions,
               status: "ACTIVE",
+              ...(mandateLabel ? { mandateLabel } : {}),
               source: "NUCLEO_CLAIM",
               createdByStudentNumber: actorStudentNumber,
               ...membershipVerificationData(actorStudentNumber, now),
@@ -6469,6 +6556,88 @@ export async function teamCredentialsRoutes(app: FastifyInstance, opts: { env: E
         totalMembers: approvedClaims + pendingClaims,
         claimed: approvedClaims,
         pending: pendingClaims,
+      };
+    });
+
+    adminApp.post("/admin/bulk-delegate-invitation", {
+      schema: {
+        tags: ["Team Credentials"],
+        response: {
+          200: z.object({
+            token: z.string(),
+            url: z.string(),
+            claimed: z.number(),
+            pending: z.number(),
+            limitPerClass: z.number(),
+            classes: z.array(z.object({ label: z.string(), delegates: z.number() })),
+          }),
+          401: z.object({ message: z.string() }),
+          403: z.object({ message: z.string() }),
+        },
+      },
+    }, async (request) => {
+      const existing = await prisma.eventTeamCredential.findFirst({
+        where: { token: { startsWith: DELEGATE_TOKEN_PREFIX }, status: { notIn: ["REVOKED", "DISABLED"] } },
+      });
+      let token: string;
+      if (existing) {
+        token = existing.token;
+        if (!existing.invitationExpiresAt || isCredentialInvitationExpired(existing)) {
+          await prisma.eventTeamCredential.update({
+            where: { id: existing.id },
+            data: { status: "INVITED", invitationExpiresAt: buildInvitationExpiresAt() },
+          });
+        }
+      } else {
+        token = `${DELEGATE_TOKEN_PREFIX}${randomUUID().replace(/-/g, "")}`;
+        const credential = await prisma.eventTeamCredential.create({
+          data: {
+            token,
+            publicSlug: await createUniquePublicSlug("nucleo-delegados"),
+            category: "NUCLEO",
+            team: "Núcleo",
+            role: "Convite de Delegados",
+            accessLevel: DELEGATE_ACCESS_LEVEL,
+            permissions: "",
+            status: "INVITED",
+            invitationExpiresAt: buildInvitationExpiresAt(),
+            name: "Convite de Delegados de Turma",
+            issuedAt: new Date(),
+            issuedByStudentNumber: request.student?.studentNumber ?? null,
+          },
+        });
+        await persistTeamCredentialIssueSnapshot(credential, "NUCLEUS_DELEGATE_INVITATION", request.student?.studentNumber ?? null);
+      }
+
+      const [delegates, pending] = await Promise.all([
+        prisma.teamMembership.findMany({
+          where: { category: "NUCLEO", role: DELEGATE_ROLE, status: "ACTIVE" },
+          select: { mandateLabel: true },
+        }),
+        prisma.teamMembershipClaim.count({ where: { status: "PENDING_REVIEW", requestedRole: DELEGATE_ROLE } }),
+      ]);
+      const byClass = new Map<string, number>();
+      for (const item of delegates) {
+        const label = item.mandateLabel?.replace(/^Delegado\s+/, "") || "Sem turma";
+        byClass.set(label, (byClass.get(label) ?? 0) + 1);
+      }
+
+      await recordAdminAudit({
+        ...auditActor(request),
+        action: "team_credential.bulk_delegate_invitation",
+        entityType: "EventTeamCredential",
+        entityId: token,
+        summary: `Link de convite de delegados ${existing ? "consultado" : "criado"}.`,
+        metadata: { approved: delegates.length, pending },
+      });
+
+      return {
+        token,
+        url: `${getPublicAppUrl(opts.env)}/equipa/credencial/${token}`,
+        claimed: delegates.length,
+        pending,
+        limitPerClass: DELEGATES_PER_CLASS,
+        classes: [...byClass].map(([label, count]) => ({ label, delegates: count })).sort((a, b) => a.label.localeCompare(b.label, "pt")),
       };
     });
 
