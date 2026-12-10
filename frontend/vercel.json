@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://geo-hollywood-exclusion-pos.trycloudflare.com/:path*"
+      "destination": "https://capacity-david-api-witch.trycloudflare.com/:path*"
     },
     {
       "source": "/(.*)",
