@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://capacity-david-api-witch.trycloudflare.com/:path*"
+      "destination": "https://similar-movers-acc-jessica.trycloudflare.com/:path*"
     },
     {
       "source": "/(.*)",
