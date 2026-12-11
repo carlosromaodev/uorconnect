@@ -1,23 +1,25 @@
 {
-  "rewrites": [
+  "routes": [
     {
-      "source": "/api/:path*",
-      "destination": "https://similar-movers-acc-jessica.trycloudflare.com/:path*"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/memorial/(.*)",
-      "headers": [
+      "src": "/api/(.*)",
+      "dest": "https://noncommemorative-concertedly-bonita.ngrok-free.dev/$1",
+      "transforms": [
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=2592000, stale-while-revalidate=86400"
+          "type": "request.headers",
+          "op": "set",
+          "target": { "key": "ngrok-skip-browser-warning" },
+          "args": "1"
         }
       ]
-    }
+    },
+    {
+      "src": "/memorial/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=2592000, stale-while-revalidate=86400"
+      },
+      "continue": true
+    },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
   ]
 }
