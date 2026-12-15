@@ -854,10 +854,10 @@ export async function authRoutes(app: FastifyInstance, opts: {
             student: studentResponseSchema,
             token: z.string()
           }),
-          400: z.union([authErrorSchema, fastifyErrorSchema]),
+          400: z.union([authErrorSchema, fastifyErrorSchema, z.object({ message: z.string() })]),
           401: authErrorSchema,
-          429: z.union([authErrorSchema, fastifyErrorSchema]),
-          500: z.union([authErrorSchema, fastifyErrorSchema])
+          429: z.union([authErrorSchema, fastifyErrorSchema, z.object({ message: z.string() })]),
+          500: z.union([authErrorSchema, fastifyErrorSchema, z.object({ message: z.string() })])
         }
       }
     },
@@ -1038,7 +1038,7 @@ export async function authRoutes(app: FastifyInstance, opts: {
             juryMember: juryMemberResponseSchema,
           }),
           400: z.object({ message: z.string() }),
-          429: z.union([authErrorSchema, fastifyErrorSchema]),
+          429: z.union([authErrorSchema, fastifyErrorSchema, z.object({ message: z.string() })]),
           401: z.object({
             success: z.literal(false),
             error: z.string(),
