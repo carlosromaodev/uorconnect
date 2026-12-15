@@ -1,10 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import { PrismaSubmissionRepository, PrismaSubmissionConfigRepository, PrismaVoteRepository, PrismaReviewRepository } from "../infra/prisma/prisma.submission.repository";
+import { PrismaSubmissionRepository, PrismaSubmissionConfigRepository, PrismaReviewRepository } from "../infra/prisma/prisma.submission.repository";
 import { CreateSubmission } from "../use-cases/create-submission";
 import type { Submission } from "../domain/submission";
-import { VoteSubmission } from "../use-cases/vote-submission";
 import { ReviewSubmission } from "../use-cases/review-submission";
 import { SelectWinnerSubmission } from "../use-cases/select-winner";
 import { ClearWinnerSubmission } from "../use-cases/clear-winner";
@@ -71,7 +70,6 @@ import { getStudentExhibitorPassportSummary } from "../../exhibitor-scoring/appl
 
 const submissionRepo = new PrismaSubmissionRepository();
 const submissionConfigRepo = new PrismaSubmissionConfigRepository();
-const voteRepo = new PrismaVoteRepository();
 const reviewRepo = new PrismaReviewRepository();
 
 const hexColorSchema = z.string().regex(/^#([0-9a-fA-F]{6})$/);
@@ -1218,7 +1216,6 @@ function formatSubmissionCommunityDetail(communityUrl: string | null) {
 
 export async function submissionRoutes(app: FastifyInstance, { env }: { env: ReturnType<typeof loadEnv> }) {
   const createSubmission = new CreateSubmission(submissionRepo);
-  const voteSubmission = new VoteSubmission(submissionRepo, voteRepo);
   const reviewSubmission = new ReviewSubmission(submissionRepo, reviewRepo);
   const selectWinnerSubmission = new SelectWinnerSubmission(submissionRepo);
   const clearWinnerSubmission = new ClearWinnerSubmission(submissionRepo);
@@ -3609,16 +3606,9 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
     return reply.code(409).send({ message: "Comprovativo indisponível para esta candidatura." });
   });
 
-  app.post("/:id/vote", {
-    schema: {
-      params: z.object({ id: z.coerce.number().int() }),
-      body: z.object({ email: z.string().email() })
-    }
-  }, async (request, reply) => {
-    const { id } = request.params as { id: number };
-    const { email } = request.body as { email: string };
-    await voteSubmission.execute(id, email);
-    return reply.code(204).send();
+  app.post("/:id/vote", async (_request, reply) => {
+    // Retired: only the authenticated vote flow applies event policy and scoring.
+    return reply.code(410).send({ message: "Usa a votação autenticada no UOR Connect." });
   });
 
   app.post("/:id/review", {

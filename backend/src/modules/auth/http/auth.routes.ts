@@ -1,6 +1,7 @@
 import { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { createLoginAbuseGuard, privateAbuseKey } from "../../../shared/abuse-guards";
 import { z } from "zod";
 import { prisma } from "../../../shared/prisma";
 import { LoginUseCase, isInvalidCredentialsErrorMessage } from "../use-cases/login";
@@ -760,6 +761,8 @@ export async function authRoutes(app: FastifyInstance, opts: {
   const secureCookies = shouldUseSecureCookies(envCache);
   const sharedCookieDomain = resolveSharedCookieDomain(envCache) ?? undefined;
   const scopedLoginUseCase = new LoginUseCase(studentRepository, envCache.JWT_SECRET);
+  const loginAbuseGuard = createLoginAbuseGuard();
+  const loginThrottleMessage = "Muitas tentativas de acesso. Aguarda alguns instantes antes de tentar novamente.";
 
   function appendAuthCookies(reply: FastifyReply, token: string, request: FastifyRequest, deviceId = resolveOdinDeviceIdFromRequest(request) ?? createOdinDeviceId()) {
     const csrfToken = randomUUID();
@@ -836,7 +839,7 @@ export async function authRoutes(app: FastifyInstance, opts: {
     {
       config: {
         rateLimit: {
-          max: 20,
+          max: 40,
           timeWindow: 60_000,
         }
       },
@@ -853,20 +856,33 @@ export async function authRoutes(app: FastifyInstance, opts: {
           }),
           400: z.union([authErrorSchema, fastifyErrorSchema]),
           401: authErrorSchema,
+          429: z.union([authErrorSchema, fastifyErrorSchema]),
           500: z.union([authErrorSchema, fastifyErrorSchema])
         }
       }
     },
     async (request: FastifyRequest<{ Body: z.infer<typeof loginSchema> }>, reply: FastifyReply) => {
+      const identifier = normalizeLoginIdentifier(request.body.studentNumber, request.body.identifierType);
+      const attempt = loginAbuseGuard.start(privateAbuseKey(
+        envCache.JWT_SECRET,
+        "academic:" + request.body.provider + ":" + request.body.identifierType,
+        identifier.toLowerCase(),
+      ));
+      if (!attempt.allowed) {
+        reply.header("Retry-After", String(attempt.retryAfter));
+        return reply.code(429).send({ success: false, error: loginThrottleMessage });
+      }
+      let outcome: "invalid" | "success" | "unavailable" = "unavailable";
       try {
         const result = await scopedLoginUseCase.execute({
-          studentNumber: normalizeLoginIdentifier(request.body.studentNumber, request.body.identifierType),
+          studentNumber: identifier,
           password: request.body.password,
           provider: request.body.provider,
           identifierType: request.body.identifierType,
         });
 
         if (result.success) {
+          outcome = "success";
           const studentNumber = result.studentNumber ?? request.body.studentNumber;
           const token = signStudentToken(result.student!.id, studentNumber, envCache);
           let normalizedStudent = normalizeStudentProfile(result.student!);
@@ -922,6 +938,7 @@ export async function authRoutes(app: FastifyInstance, opts: {
         }
         const errorMessage = result.error || "Número de estudante ou palavra-passe inválidos.";
         const statusCode = isInvalidCredentialsErrorMessage(errorMessage) ? 401 : 400;
+        if (statusCode === 401) outcome = "invalid";
         return reply.status(statusCode).send({
           success: false,
           error: errorMessage
@@ -932,6 +949,8 @@ export async function authRoutes(app: FastifyInstance, opts: {
           success: false,
           error: "Não foi possível validar a tua sessão académica agora. Tenta novamente dentro de instantes."
         });
+      } finally {
+        attempt.finish(outcome);
       }
     }
   );
@@ -1019,6 +1038,7 @@ export async function authRoutes(app: FastifyInstance, opts: {
             juryMember: juryMemberResponseSchema,
           }),
           400: z.object({ message: z.string() }),
+          429: z.union([authErrorSchema, fastifyErrorSchema]),
           401: z.object({
             success: z.literal(false),
             error: z.string(),
@@ -1032,58 +1052,76 @@ export async function authRoutes(app: FastifyInstance, opts: {
         return reply.code(400).send({ message: "Número de telefone inválido." });
       }
 
-      const juryMember = await prisma.juryMember.findFirst({
-        where: {
-          phone: normalizedPhone,
-          isActive: true,
-        },
-      });
-
-      if (!juryMember) {
-        return reply.code(401).send({
-          success: false,
-          error: "Código inválido ou expirado.",
-        });
+      const attempt = loginAbuseGuard.start(privateAbuseKey(envCache.JWT_SECRET, "jury", normalizedPhone));
+      if (!attempt.allowed) {
+        reply.header("Retry-After", String(attempt.retryAfter));
+        return reply.code(429).send({ success: false, error: loginThrottleMessage });
       }
-
-      const now = new Date();
-      const activeCode = await prisma.juryAccessCode.findFirst({
-        where: {
-          juryMemberId: juryMember.id,
-          usedAt: null,
-          expiresAt: { gt: now },
-        },
-        orderBy: { sentAt: "desc" },
-      });
-
-      if (!activeCode) {
-        return reply.code(401).send({
-          success: false,
-          error: "Código inválido ou expirado.",
+      let outcome: "invalid" | "success" | "unavailable" = "unavailable";
+      try {
+        const juryMember = await prisma.juryMember.findFirst({
+          where: {
+            phone: normalizedPhone,
+            isActive: true,
+          },
         });
-      }
 
-      const incomingHash = hashJuryAccessCode(juryMember.id, request.body.code, envCache);
-      if (incomingHash !== activeCode.codeHash) {
-        return reply.code(401).send({
-          success: false,
-          error: "Código inválido ou expirado.",
+        if (!juryMember) {
+          outcome = "invalid";
+          return reply.code(401).send({
+            success: false,
+            error: "Código inválido ou expirado.",
+          });
+        }
+
+        const now = new Date();
+        const activeCode = await prisma.juryAccessCode.findFirst({
+          where: {
+            juryMemberId: juryMember.id,
+            usedAt: null,
+            expiresAt: { gt: now },
+          },
+          orderBy: { sentAt: "desc" },
         });
+
+        if (!activeCode) {
+          outcome = "invalid";
+          return reply.code(401).send({
+            success: false,
+            error: "Código inválido ou expirado.",
+          });
+        }
+
+        const incomingHash = hashJuryAccessCode(juryMember.id, request.body.code, envCache);
+        if (incomingHash !== activeCode.codeHash) {
+          outcome = "invalid";
+          return reply.code(401).send({
+            success: false,
+            error: "Código inválido ou expirado.",
+          });
+        }
+
+        const claimed = await prisma.juryAccessCode.updateMany({
+          where: { id: activeCode.id, usedAt: null, expiresAt: { gt: new Date() } },
+          data: { usedAt: new Date() },
+        });
+        if (claimed.count !== 1) {
+          outcome = "invalid";
+          return reply.code(401).send({ success: false, error: "Código inválido ou expirado." });
+        }
+        outcome = "success";
+
+        const token = signJuryToken(juryMember.id, juryMember.phone, envCache);
+        appendAuthCookies(reply, token, request);
+
+        return reply.code(200).send({
+          success: true,
+          token,
+          juryMember,
+        });
+      } finally {
+        attempt.finish(outcome);
       }
-
-      await prisma.juryAccessCode.update({
-        where: { id: activeCode.id },
-        data: { usedAt: now },
-      });
-
-      const token = signJuryToken(juryMember.id, juryMember.phone, envCache);
-      appendAuthCookies(reply, token, request);
-
-      return reply.code(200).send({
-        success: true,
-        token,
-        juryMember,
-      });
     },
   );
 

@@ -92,6 +92,8 @@ function isAllowedVercelPreview(origin: string) {
 
 export function buildApp(env: Env, deps?: AppDependencies) {
   const app = fastify({
+    // The production Nginx ingress forwards one canonical client IP.
+    trustProxy: env.UOR_TRUST_FRONTEND_PROXY ? 1 : false,
     logger: {
       redact: {
         paths: [...sensitiveLogPaths],

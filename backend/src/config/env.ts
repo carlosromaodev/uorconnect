@@ -109,6 +109,7 @@ const envSchema = z.object({
   SECRETARIA_COMMAND_CONFIRMATION_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
   SECRETARIA_COMMAND_LEASE_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
   GAME_NOTIFICATIONS_START_AT: z.string().min(1).default("2026-05-18T00:00:00+01:00"),
+  UOR_TRUST_FRONTEND_PROXY: z.preprocess(normalizeBoolean, z.boolean()).default(false),
   RATE_LIMIT_MAX: z.coerce.number().int().min(20).max(5000).default(400),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(60_000),
   VALIDATION_RATE_LIMIT_MAX: z.coerce.number().int().min(20).max(5000).default(120),

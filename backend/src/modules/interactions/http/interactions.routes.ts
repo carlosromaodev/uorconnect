@@ -5,6 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../shared/prisma";
+import { createAttemptWindow } from "../../../shared/abuse-guards";
 import { authGuard } from "../../auth/http/auth.middleware";
 import { adminGuard, requireAdminPermission, setDefaultAdminPermission } from "../../auth/http/admin.middleware";
 import { type Env } from "../../../config/env";
@@ -226,7 +227,7 @@ async function readProjectVotesControl() {
   const config = await prisma.submissionConfig.upsert({
     where: { key: "default" },
     update: {},
-    create: { key: "default" },
+    create: { key: "default", votingPaused: true },
     select: {
       votingPaused: true,
       updatedAt: true,
@@ -755,6 +756,7 @@ function extractSubmissionIdFromSlug(slug: string) {
 
 export async function interactionsRoutes(app: FastifyInstance, opts: { env: Env }) {
   optsEnvCache = opts.env;
+  const votePerAccount = createAttemptWindow(8, 30_000);
   const adminVotesRepository = new PrismaAdminVotesRepository();
   const adminVotesOverview = new GetAdminVotesOverview(adminVotesRepository);
   const publicLiveVotesOverview = new GetPublicLiveVotesOverview(adminVotesRepository);
@@ -2654,7 +2656,8 @@ export async function interactionsRoutes(app: FastifyInstance, opts: { env: Env 
             }),
             401: z.object({ message: z.string() }),
             403: z.object({ message: z.string() }),
-            404: z.object({ message: z.string() })
+            404: z.object({ message: z.string() }),
+            429: z.object({ message: z.string() })
           }
         }
       },
@@ -2668,6 +2671,12 @@ export async function interactionsRoutes(app: FastifyInstance, opts: { env: Env 
         const control = await readProjectVotesControl();
         if (control.votingPaused) {
           return reply.status(403).send({ message: "A votação pública está pausada pela organização." });
+        }
+
+        const retryAfter = votePerAccount(jury ? "jury:" + jury.id : "student:" + student!.id);
+        if (retryAfter) {
+          reply.header("Retry-After", String(retryAfter));
+          return reply.code(429).send({ message: "Aguarda alguns instantes antes de voltar a votar." });
         }
 
         const submission = await prisma.submission.findFirst({
