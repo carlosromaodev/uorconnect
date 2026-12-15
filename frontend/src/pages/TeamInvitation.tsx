@@ -1,312 +1,241 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, Loader2, LockKeyhole, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { StudentLoginForm } from "@/components/auth/StudentLoginForm";
-import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { api, getSessionStudent, isAuthError, setToken, type StudentProfile, type SubmissionTeamPayload } from "@/lib/api";
+import "./team-invitation.css";
 
-function statusText(status: string) {
-  if (status === "APPROVED") return "Aprovado";
-  if (status === "REJECTED") return "Recusado";
-  return "Em análise";
+function digits(value?: string | null) {
+  return (value ?? "").replace(/\D/g, "");
 }
 
-function normalizeStudentNumber(value?: string | null) {
-  return (value ?? "").replace(/\D/g, "").trim();
+function memberForAccount(team: SubmissionTeamPayload, student?: StudentProfile | null) {
+  const number = digits(student?.studentNumber);
+  return number ? team.members.find((member) => {
+    return !member.isResponsible && !member.isExternal && !member.confirmed && digits(member.expectedStudentNumber) === number;
+  })?.id ?? null : null;
 }
 
-function resolvePreferredMemberId(
-  payload: SubmissionTeamPayload,
-  currentStudent?: StudentProfile | null,
-  requestedMemberId?: number | null,
-) {
-  if (requestedMemberId) {
-    const invitedMember = payload.members.find((member) => !member.isResponsible && member.id === requestedMemberId);
-    return invitedMember?.id ?? null;
-  }
-  const studentNumber = normalizeStudentNumber(currentStudent?.studentNumber);
-  if (studentNumber) {
-    const matchingExpectedMember = payload.members.find((member) => (
-      !member.confirmed
-      && normalizeStudentNumber(member.expectedStudentNumber) === studentNumber
-    ));
-    if (matchingExpectedMember) return matchingExpectedMember.id;
-  }
-
-  return payload.members.find((member) => !member.confirmed)?.id
-    ?? payload.members[0]?.id
-    ?? null;
+function InvitationNotice({ title, children }: { title: string; children: string }) {
+  return (
+    <section className="team-invite team-invite--notice">
+      <Link to="/" className="feira-back"><ArrowLeft size={16} aria-hidden="true" /> Início do UOR Connect</Link>
+      <div className="team-invite-panel">
+        <p className="team-invite-eyebrow">Convite de equipa</p>
+        <h1>{title}</h1>
+        <p>{children}</p>
+      </div>
+    </section>
+  );
 }
 
 export default function TeamInvitation() {
   const { token = "" } = useParams();
-  const [searchParams] = useSearchParams();
-  const memberQuery = searchParams.get("membro");
-  const memberId = typeof memberQuery === "string" && /^\d+$/.test(memberQuery) ? Number(memberQuery) : 0;
-  const requestedMemberId = Number.isSafeInteger(memberId) && memberId > 0 ? memberId : null;
+  const [params] = useSearchParams();
+  const individual = params.has("membro");
+  const memberQuery = params.get("membro");
+  const numericId = memberQuery && /^\d+$/.test(memberQuery) ? Number(memberQuery) : 0;
+  const requestedId = Number.isSafeInteger(numericId) && numericId > 0 ? numericId : null;
+  const invalidRecipient = individual && !requestedId;
   const [team, setTeam] = useState<SubmissionTeamPayload | null>(null);
   const [student, setStudent] = useState<StudentProfile | null>(() => getSessionStudent());
-  const [selectedMemberId, setSelectedMemberId] = useState<number | null>(null);
+  const [selection, setSelection] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [joinedHere, setJoinedHere] = useState(false);
+  const [reauth, setReauth] = useState(false);
+  const [confirmationError, setConfirmationError] = useState<string | null>(null);
 
   useEffect(() => {
-    const previousTitle = document.title;
-    document.title = "Confirmar equipa | UOR Connect";
-    return () => {
-      document.title = previousTitle;
-    };
+    const previous = document.title;
+    document.title = "Convite de equipa · UOR Connect";
+    return () => { document.title = previous; };
   }, []);
 
   useEffect(() => {
     let active = true;
+    setTeam(null);
+    setJoinedHere(false);
+    setConfirmationError(null);
     setLoading(true);
-    setError(null);
-
+    if (invalidRecipient || !token) {
+      setLoading(false);
+      return;
+    }
     api.submissions.teamInvitation(token)
-      .then((payload) => {
+      .then((data) => {
         if (!active) return;
-        setTeam(payload);
-        setSelectedMemberId(resolvePreferredMemberId(payload, getSessionStudent(), requestedMemberId));
+        setTeam(data);
+        setSelection(requestedId ?? memberForAccount(data, getSessionStudent()));
       })
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : "Convite de equipa não encontrado.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .catch(() => { if (active) setTeam(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [invalidRecipient, requestedId, token]);
 
-    return () => {
-      active = false;
-    };
-  }, [requestedMemberId, token]);
+  const namedRecipient = individual ? team?.members.find((member) => member.id === requestedId && !member.isResponsible) : null;
+  const visibleMembers = individual ? (namedRecipient ? [namedRecipient] : []) : (team?.members ?? []);
+  const pendingMembers = visibleMembers.filter((member) => !member.isResponsible && !member.confirmed && !member.isExternal);
+  const unavailable = visibleMembers.filter((member) => !pendingMembers.includes(member));
+  const selected = pendingMembers.find((member) => member.id === selection) ?? null;
+  const studentNumber = digits(student?.studentNumber);
+  const alreadyJoined = Boolean(studentNumber && team?.members.some((member) =>
+    member.confirmed && digits(member.studentNumber) === studentNumber));
+  const joined = joinedHere || alreadyJoined;
+  const reservedNumber = digits(selected?.expectedStudentNumber);
+  const academicSession = Boolean(student?.academicSyncedAt);
+  const wrongAccount = Boolean(academicSession && reservedNumber && studentNumber !== reservedNumber);
+  const canConfirm = Boolean(selected && academicSession && reservedNumber && !wrongAccount && !joined && !reauth);
 
-  const selectedMember = useMemo(
-    () => team?.members.find((member) => member.id === selectedMemberId) ?? null,
-    [selectedMemberId, team?.members],
-  );
-  const hasSecretariaSession = Boolean(student?.academicSyncedAt);
-  const sessionNumber = normalizeStudentNumber(student?.studentNumber);
-  const canOpenProject = Boolean(sessionNumber && team?.members.some((member) =>
-    member.confirmed && normalizeStudentNumber(member.studentNumber) === sessionNumber));
-  const visibleMembers = requestedMemberId ? team?.members.filter((member) =>
-    member.id === requestedMemberId && !member.isResponsible) : team?.members;
+  function handleLoginSuccess(loggedStudent?: StudentProfile | null) {
+    const next = loggedStudent ?? getSessionStudent();
+    setStudent(next);
+    setReauth(false);
+    setConfirmationError(null);
+    if (!individual && team) setSelection((current) => memberForAccount(team, next) ?? current);
+  }
 
-  const handleConfirm = async (
-    nextStudent = student,
-    memberId = selectedMemberId,
-  ) => {
-    if (!memberId || !nextStudent) {
-      toast.info("Seleciona o teu nome e inicia sessão para confirmar.");
-      return;
-    }
-
-    if (!nextStudent.academicSyncedAt) {
-      toast.error("Para confirmar presença, entra pela Secretaria com o teu número de estudante e palavra-passe.");
-      return;
-    }
-
-    const memberToConfirm = team?.members.find((member) => member.id === memberId) ?? null;
-    const expectedStudentNumber = normalizeStudentNumber(memberToConfirm?.expectedStudentNumber);
-    const sessionStudentNumber = normalizeStudentNumber(nextStudent.studentNumber);
-    if (expectedStudentNumber && expectedStudentNumber !== sessionStudentNumber) {
-      toast.error("Este lugar foi reservado para outra conta. Entra com a conta correcta ou fala com o responsável.");
-      return;
-    }
-
+  async function handleConfirm() {
+    if (!canConfirm || !selected || confirming) return;
+    setConfirmationError(null);
     setConfirming(true);
     try {
-      const payload = await api.submissions.confirmTeamMember(token, memberId);
-      setTeam(payload.team);
-      setSelectedMemberId(payload.member.id);
-      toast.success("Presença no grupo confirmada. O projeto foi ligado à tua conta.");
+      const result = await api.submissions.confirmTeamMember(token, selected.id);
+      setTeam(result.team);
+      setJoinedHere(true);
+      toast.success("Participação confirmada.");
     } catch (err) {
       if (isAuthError(err)) {
         setToken(null);
         setStudent(null);
-        toast.error("Inicia sessão novamente para confirmar.");
-        return;
+        setConfirmationError("A sessão expirou. Entra pela Secretaria e confirma novamente.");
+      } else {
+        setConfirmationError("Não foi possível confirmar. Revê a conta usada ou fala com o responsável pela equipa.");
       }
-      toast.error(err instanceof Error ? err.message : "Não foi possível confirmar este membro.");
     } finally {
       setConfirming(false);
     }
-  };
-
-  const handleLoginSuccess = (loggedStudent?: StudentProfile | null) => {
-    const nextStudent = loggedStudent ?? getSessionStudent();
-    setStudent(nextStudent);
-    const memberId = team && nextStudent
-      ? resolvePreferredMemberId(team, nextStudent, requestedMemberId)
-      : selectedMemberId;
-    if (memberId) setSelectedMemberId(memberId);
-    if (nextStudent && !requestedMemberId) void handleConfirm(nextStudent, memberId);
-  };
-
-  if (loading) {
-    return (
-      <div className="page-section">
-        <div className="page-shell flex min-h-[52vh] items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      </div>
-    );
   }
 
-  if (error || !team) {
-    return (
-      <div className="page-section">
-        <div className="page-shell">
-          <div className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-800">
-            <AlertTriangle className="h-6 w-6" />
-            <h1 className="mt-3 text-xl font-semibold">Convite indisponível</h1>
-            <p className="mt-2 text-sm">{error ?? "Este link já não está disponível."}</p>
-            <Button asChild className="mt-5 rounded-xl">
-              <Link to="/">Voltar ao UOR Connect</Link>
-            </Button>
-          </div>
-        </div>
+  if (loading) return (
+    <section className="team-invite team-invite--notice">
+      <div className="team-invite-panel team-invite-loader" role="status">
+        <Loader2 size={20} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+        A carregar o convite…
       </div>
-    );
-  }
+    </section>
+  );
+  if (!team || (individual && !namedRecipient)) return (
+    <InvitationNotice title="Convite indisponível">Confirma o link ou pede um novo convite ao responsável pela equipa.</InvitationNotice>
+  );
+  if (team.submission.status === "REJECTED") return (
+    <InvitationNotice title="Confirmações encerradas">Esta candidatura já não aceita confirmações. Fala com o responsável pela equipa.</InvitationNotice>
+  );
 
+  const { submission } = team;
+  const count = Math.max(0, Math.min(team.confirmedMembers, team.totalMembers));
+  const ready = Boolean(selected && reservedNumber);
   return (
-    <div className="page-section">
-      <div className="page-shell space-y-6">
-        <section className="rounded-3xl border border-border/60 bg-slate-950 p-6 text-white sm:p-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80">
-                <UsersRound className="h-4 w-4" />
-                Confirmação de equipa
-              </span>
-              <h1 className="mt-4 max-w-3xl font-heading text-3xl font-bold leading-tight sm:text-4xl">
-                {team.submission.name}
-              </h1>
-              <p className="mt-2 text-sm text-white/65">
-                {team.submission.referenceCode} · {team.submission.typeLabel} · {statusText(team.submission.status)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3">
-              <p className="text-2xl font-bold">{team.confirmedMembers}/{team.totalMembers}</p>
-              <p className="text-xs text-white/60">membros confirmados</p>
-            </div>
+    <section className="team-invite" data-invite-kind={submission.type.toLowerCase()}>
+      <Link to="/" className="feira-back"><ArrowLeft size={16} aria-hidden="true" /> Feira da UÓR</Link>
+      <header className="team-invite-hero">
+        <div>
+          <p className="team-invite-eyebrow">Convite de equipa · Feira da UÓR</p>
+          <h1>{submission.name}</h1>
+          <p className="team-invite-reference">{submission.typeLabel} <span aria-hidden="true">·</span> {submission.referenceCode}</p>
+        </div>
+        {team.totalMembers > 0 && (
+          <div className="team-invite-progress">
+            <p><strong>{count} de {team.totalMembers}</strong> confirmados</p>
+            <progress aria-label="Membros confirmados" max={team.totalMembers} value={count} />
           </div>
+        )}
+      </header>
+
+      {joined ? (
+        <section className="team-invite-panel team-invite-success" role="status">
+          <span className="team-invite-check"><Check size={24} aria-hidden="true" /></span>
+          <h2>Participação confirmada</h2>
+          <p>O projecto já está ligado à tua conta. Podes ver a equipa e acompanhar a candidatura na Minha área.</p>
+          <Link className="team-invite-button" to={"/minha-area/projetos/" + submission.id}>
+            Ver projecto na Minha área <ArrowRight size={17} aria-hidden="true" />
+          </Link>
         </section>
-
-        <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-          <section className="rounded-3xl border border-border/60 bg-card p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">{requestedMemberId ? "Convite individual" : "Seleciona o teu nome"}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">A confirmação liga a tua conta académica a este projeto.</p>
-              </div>
-              <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${team.allConfirmed ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700" : "border-amber-500/25 bg-amber-500/10 text-amber-700"}`}>
-                {team.journeyLabel}
-              </span>
-            </div>
-
-            <div className="mt-5 space-y-2">
-              {!visibleMembers?.length && <p role="alert">Este membro já não está nesta equipa. Pede um novo convite ao responsável.</p>}
-              {visibleMembers?.map((member) => {
-                const selected = selectedMemberId === member.id;
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => setSelectedMemberId(member.id)}
-                    className={`flex min-h-[64px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
-                      selected
-                        ? "border-primary/35 bg-primary/[0.06] shadow-sm"
-                        : "border-border/60 bg-muted/10 hover:border-border"
-                    }`}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-foreground">{member.name}</span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {member.confirmed
-                          ? `${member.roleLabel} · ${member.studentName || "Conta confirmada"}`
-                          : `${member.roleLabel} · ${
-                              member.expectedStudentNumber
-                                ? "Número reservado"
-                                : "Aguardando confirmação"
-                            }`}
-                      </span>
-                    </span>
-                    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                      member.confirmed
-                        ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700"
-                        : "border-slate-300 bg-white text-slate-600"
-                    }`}>
-                      {member.confirmed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}
-                      {member.confirmed ? "Confirmado" : "Pendente"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+      ) : (
+        <div className="team-invite-grid">
+          <section className="team-invite-panel" aria-labelledby="invite-recipient-title">
+            <p className="team-invite-step">01 · Identificação</p>
+            <h2 id="invite-recipient-title">{individual ? "Convite individual" : "Seleciona o teu nome"}</h2>
+            {individual && namedRecipient ? (
+              <>
+                <p>Este convite é para:</p>
+                <div className="team-invite-target">
+                  <strong>{namedRecipient.name}</strong>
+                  <span>{namedRecipient.confirmed ? "Já confirmado" : namedRecipient.isExternal ? "Membro externo" : "Confirmação pendente"}</span>
+                </div>
+                <p className="team-invite-small">Se não fores a pessoa indicada, pede ao responsável o teu próprio convite.</p>
+              </>
+            ) : (
+              <>
+                {pendingMembers.length > 0 ? (
+                  <fieldset className="team-invite-roster">
+                    <legend className="sr-only">Nomes ainda por confirmar</legend>
+                    {pendingMembers.map((member) => (
+                      <label className="team-invite-member" key={member.id}>
+                        <input name="team-member" type="radio" checked={selection === member.id} onChange={() => { setSelection(member.id); setConfirmationError(null); }} />
+                        <span><strong>{member.name}</strong><small>{member.expectedStudentNumber ? "Pode confirmar" : "A aguardar número académico"}</small></span>
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : <p>Não há nomes de estudantes por confirmar neste convite.</p>}
+                {unavailable.length > 0 && (
+                  <details className="team-invite-confirmed">
+                    <summary>Outros membros da equipa</summary>
+                    <ul>{unavailable.map((member) => <li key={member.id}>{member.name}<span>{member.confirmed ? "Confirmado" : member.isResponsible ? "Responsável" : "Externo"}</span></li>)}</ul>
+                  </details>
+                )}
+              </>
+            )}
           </section>
 
-          <aside className="rounded-3xl border border-border/60 bg-card p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-                <BadgeCheck className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold">Confirmar presença no grupo</h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Depois da confirmação, a organização consegue reconhecer-te como membro do projeto e incluir-te na emissão de certificados.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-2xl border border-border/60 bg-muted/10 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Nome selecionado</p>
-              <p className="mt-2 text-base font-semibold">{selectedMember?.name ?? "Seleciona um membro"}</p>
-              {student ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Sessão ativa: {student.name || "Estudante"} · {student.studentNumber}
-                </p>
-              ) : null}
-            </div>
-
-            {hasSecretariaSession ? (
-              <Button
-                className="mt-5 h-11 w-full rounded-xl"
-                disabled={!selectedMember || selectedMember.confirmed || confirming}
-                onClick={() => void handleConfirm()}
-              >
-                {confirming ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                {selectedMember?.confirmed ? "Nome já confirmado" : "Confirmar com esta conta"}
-              </Button>
+          <section className="team-invite-panel" aria-labelledby="invite-confirm-title">
+            <p className="team-invite-step">02 · Participação</p>
+            <h2 id="invite-confirm-title">Confirma a tua participação</h2>
+            {confirmationError && <p className="team-invite-hint" role="alert">{confirmationError}</p>}
+            {!selected ? (
+              <p className="team-invite-hint">{individual ? "Este convite já não está à espera de confirmação de um estudante." : "Escolhe o teu nome para continuar."}</p>
+            ) : !ready ? (
+              <p className="team-invite-hint">O responsável ainda precisa associar o teu número académico. Fala com ele e volta a abrir este convite.</p>
+            ) : academicSession && !reauth ? (
+              <>
+                {wrongAccount ? (
+                  <p className="team-invite-hint">A conta que estás a usar não corresponde ao convite. Entra pela Secretaria com a tua conta académica.</p>
+                ) : (
+                  <>
+                    <p>Confirma para ligares o projecto à tua conta académica.</p>
+                    <button className="team-invite-button" type="button" onClick={() => void handleConfirm()} disabled={!canConfirm || confirming}>
+                      {confirming ? <Loader2 size={19} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check size={19} aria-hidden="true" />}
+                      {confirming ? "A confirmar…" : "Confirmar participação"}
+                    </button>
+                  </>
+                )}
+                <button className="team-invite-switch" type="button" onClick={() => { setReauth(true); setConfirmationError(null); }}>
+                  Entrar com outra conta
+                </button>
+              </>
             ) : (
-              <div className="mt-5">
-                {student ? (
-                  <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium leading-5 text-amber-800">
-                    Esta confirmação só aceita login pela Secretaria. Entra com a conta académica para usar os dados oficiais.
-                  </p>
-                ) : null}
-                <StudentLoginForm
-                  onSuccess={handleLoginSuccess}
-                  submitLabel="Entrar pela Secretaria"
-                  compact
-                  allowConventional={false}
-                />
-              </div>
+              <>
+                <p>Entra com a tua conta da Secretaria. Depois do login, toca em «Confirmar participação».</p>
+                <div className="team-invite-login">
+                  <StudentLoginForm onSuccess={handleLoginSuccess} submitLabel="Entrar pela Secretaria" compact secretaryOnly />
+                </div>
+              </>
             )}
-
-            <Button asChild variant="outline" className="mt-3 h-11 w-full rounded-xl">
-              <Link to={canOpenProject ? `/minha-area/projetos/${team.submission.id}` : "/minha-area"}>
-                {canOpenProject ? "Ver projecto na Minha área" : "Ir para a Minha área"}
-                <ExternalLink className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
-          </aside>
+          </section>
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   );
 }
+
