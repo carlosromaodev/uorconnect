@@ -2,13 +2,13 @@ const TEAM_MEMBER_SPLIT_REGEX = /[\n,;]+/;
 
 export const DEFAULT_SUBMISSION_PRIMARY_COLOR = "#FD8305";
 export const DEFAULT_SUBMISSION_SECONDARY_COLOR = "#223D42";
-export const MAX_TEAM_MEMBERS = 17;
+export const MAX_TEAM_MEMBERS = 39;
 
 function normalizeText(value: string) {
   return value.replace(/\s+/g, " ").trim();
 }
 
-function normalizeTeamMembersArray(values: string[]) {
+function normalizeTeamMembersArray(values: string[], limit: number) {
   const seen = new Set<string>();
 
   return values
@@ -21,12 +21,12 @@ function normalizeTeamMembersArray(values: string[]) {
       seen.add(key);
       return true;
     })
-    .slice(0, MAX_TEAM_MEMBERS);
+    .slice(0, limit);
 }
 
-export function normalizeTeamMembersInput(value: string[] | string | null | undefined): string[] {
+export function normalizeTeamMembersInput(value: string[] | string | null | undefined, limit = MAX_TEAM_MEMBERS): string[] {
   if (Array.isArray(value)) {
-    return normalizeTeamMembersArray(value);
+    return normalizeTeamMembersArray(value, limit);
   }
 
   if (!value) return [];
@@ -35,14 +35,14 @@ export function normalizeTeamMembersInput(value: string[] | string | null | unde
     const parsed = JSON.parse(value);
     if (Array.isArray(parsed)) {
       return normalizeTeamMembersArray(
-        parsed.filter((entry): entry is string => typeof entry === "string")
+        parsed.filter((entry): entry is string => typeof entry === "string"), limit
       );
     }
   } catch {
     // Mantém compatibilidade com dados antigos salvos como texto simples.
   }
 
-  return normalizeTeamMembersArray(value.split(TEAM_MEMBER_SPLIT_REGEX));
+  return normalizeTeamMembersArray(value.split(TEAM_MEMBER_SPLIT_REGEX), limit);
 }
 
 export function countTeamMembers(value: string[] | string | null | undefined) {

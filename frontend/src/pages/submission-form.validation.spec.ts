@@ -104,26 +104,9 @@ describe("submission-form.validation", () => {
       "Paulo",
       "Rita",
     ] }, "members")).toBeNull();
-    expect(validateSubmissionField("projeto", { ...form, members: [
-      "Ana",
-      "Bruno",
-      "Carla",
-      "Daniel",
-      "Eva",
-      "Fábio",
-      "Graça",
-      "Hélder",
-      "Inês",
-      "João",
-      "Kátia",
-      "Luís",
-      "Marta",
-      "Nuno",
-      "Olga",
-      "Paulo",
-      "Rita",
-      "Sofia",
-    ] }, "members")).toBe("⚠ Máximo de 17 membros");
+    const equipe = Array.from({ length: 39 }, (_, i) => `Membro ${i + 1}`);
+    expect(validateSubmissionField("projeto", { ...form, members: equipe }, "members")).toBeNull();
+    expect(validateSubmissionField("projeto", { ...form, members: [...equipe, "Membro 40"] }, "members")).toBe("⚠ Máximo de 39 membros");
     expect(validateSubmissionField("projeto", { ...form, paymentProof: "" }, "paymentProof")).toBe("⚠ Anexe o comprovativo do pagamento");
     expect(validateSubmissionField("projeto", { ...form, paymentProof: "https://example.com/proof.pdf" }, "paymentProof")).toBeNull();
     expect(validateSubmissionField("projeto", { ...form, paymentConfirmed: false }, "paymentConfirmed")).toBe("⚠ É necessário confirmar o pagamento");

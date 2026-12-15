@@ -88,21 +88,23 @@ const teamMembersInputSchema = z.union([
   z.array(teamMemberSchema).min(1).max(MAX_TEAM_MEMBERS),
   z.string().min(3)
 ]).refine((value) => {
-  const members = normalizeTeamMembersInput(value);
+  const members = normalizeTeamMembersInput(value, MAX_TEAM_MEMBERS + 1);
   return members.length >= 1 && members.length <= MAX_TEAM_MEMBERS;
 }, {
   message: `Adiciona entre 1 e ${MAX_TEAM_MEMBERS} nomes de membros da equipa.`
 });
 
+const appliedSubmissionAreas = ["Contabilidade e Finanças", "Gestão e Negócios", "Software e Sistemas Digitais"] as const;
+
 const typeSpecificSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("PROJECT"),
-    area: z.enum(["Engenharia", "Tecnologia", "Sustentabilidade", "Inovação", "Ciências Aplicadas", "Outra"]),
+    area: z.enum([...appliedSubmissionAreas, "Engenharia", "Tecnologia", "Sustentabilidade", "Inovação", "Ciências Aplicadas", "Outra"]),
     course: z.enum(OFFICIAL_COURSES)
   }),
   z.object({
     type: z.literal("BUSINESS"),
-    area: z.enum(["Tecnologia", "Comércio", "Serviços", "Alimentação", "Educação", "Saúde", "Outra"]),
+    area: z.enum([...appliedSubmissionAreas, "Tecnologia", "Comércio", "Serviços", "Alimentação", "Educação", "Saúde", "Outra"]),
     stage: z.enum(["Ideia", "Protótipo", "MVP", "Funcionando", "Já no Mercado"])
   }),
   z.object({

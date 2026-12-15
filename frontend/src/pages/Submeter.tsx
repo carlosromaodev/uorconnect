@@ -101,8 +101,9 @@ const submissionKinds: Array<{
   },
 ];
 
-const projectAreas = ["Engenharia", "Tecnologia", "Sustentabilidade", "Inovação", "Ciências Aplicadas", "Outra"];
-const businessAreas = ["Tecnologia", "Comércio", "Serviços", "Alimentação", "Educação", "Saúde", "Outra"];
+const appliedAreas = ["Contabilidade e Finanças", "Gestão e Negócios", "Software e Sistemas Digitais"];
+const projectAreas = [...appliedAreas, "Engenharia", "Tecnologia", "Sustentabilidade", "Inovação", "Ciências Aplicadas", "Outra"];
+const businessAreas = [...appliedAreas, "Tecnologia", "Comércio", "Serviços", "Alimentação", "Educação", "Saúde", "Outra"];
 const productAreas = ["Hardware", "Software", "Alimentar", "Artesanato", "Vestuário", "Outro"];
 const businessStages = ["Ideia", "Protótipo", "MVP", "Funcionando", "Já no Mercado"];
 const productTypes = ["Físico", "Digital", "Híbrido"];
@@ -115,7 +116,7 @@ function getSubmissionCopy(kind: SubmissionKind | null) {
       descriptionLabel: "Descrição do negócio",
       nameNote: "Escreve o nome público que deve aparecer no recibo, votação e materiais da exposição.",
       descriptionNote: "Resume o problema, a proposta e o que será demonstrado na exposição.",
-      areaNote: "Escolhe a área que melhor representa o negócio.",
+      areaNote: "Escolhe a área que melhor representa o negócio, por exemplo Gestão e Negócios ou Contabilidade e Finanças.",
       responsibleNote: "Indica a startup, empresa ou grupo responsável.",
     };
   }
@@ -136,7 +137,7 @@ function getSubmissionCopy(kind: SubmissionKind | null) {
     descriptionLabel: "Descrição do projecto",
     nameNote: "Escreve o nome público que deve aparecer no recibo, votação e materiais da exposição.",
     descriptionNote: "Resume o problema, a solução e o que será mostrado na exposição.",
-    areaNote: "Escolhe a área principal do projecto.",
+    areaNote: "Escolhe o foco do projecto. Para sites, aplicações ou jogos, podes usar Software e Sistemas Digitais.",
     responsibleNote: "Indica o docente que acompanha ou orienta o projecto.",
   };
 }
@@ -1044,7 +1045,7 @@ export default function Submeter() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold">Equipa</h2>
-                  <p className="field-note mt-1">Tu és o 1.º membro automaticamente. Adiciona os restantes nomes. Até 17 membros.</p>
+                  <p className="field-note mt-1">Tu és o 1.º membro automaticamente. Adiciona os restantes nomes. Até {MAX_SUBMISSION_TEAM_MEMBERS} membros no total.</p>
                 </div>
                 <span className="shrink-0 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
                   {visibleTeamMembers.length} {visibleTeamMembers.length === 1 ? "membro" : "membros"}

@@ -81,6 +81,7 @@ import {
 } from "@/icons/phosphor";
 import { toast } from "@/components/ui/sonner";
 import { Link } from "react-router-dom";
+import { MAX_SUBMISSION_TEAM_MEMBERS } from "@/pages/submeter-team";
 import PhosphorIcon from "@/lib/icons/phosphor-icon";
 import {
   AlertDialog,
@@ -3995,8 +3996,8 @@ const Admin = ({
       return;
     }
 
-    if (members.length > 17) {
-      toast.error("A equipa só pode ter até 17 membros.");
+    if (members.length > MAX_SUBMISSION_TEAM_MEMBERS) {
+      toast.error(`A equipa só pode ter até ${MAX_SUBMISSION_TEAM_MEMBERS} membros.`);
       return;
     }
 
@@ -5949,7 +5950,7 @@ const Admin = ({
                 disabled={Boolean(savingTeamMembersId)}
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Máximo de 17 membros. Confirmações existentes continuam apenas
+                Máximo de {MAX_SUBMISSION_TEAM_MEMBERS} membros. Confirmações existentes continuam apenas
                 para nomes mantidos na lista.
               </p>
             </div>
