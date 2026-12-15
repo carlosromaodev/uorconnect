@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, Copy, Link2, Share2, UsersRound, X } from "lucide-react";
+import { Check, Clock3, Copy, Link2, Share2, ShieldCheck, UsersRound, X } from "lucide-react";
 import { api, isAuthError, type StudentOwnedSubmissionListItem, type SubmissionTeamMember } from "@/lib/api";
 import { canManageProjectInvites, projectInviteLink } from "./project-invite";
 
@@ -85,7 +85,7 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <button className="feira-project-button" type="button"><UsersRound size={17} aria-hidden="true" /> Confirmação da equipa</button>
+        <button className="feira-project-button feira-project-button--primary" type="button"><UsersRound size={17} aria-hidden="true" /> Confirmação da equipa</button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="feira-project-overlay" />
@@ -109,8 +109,8 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
                   <li key={member.id} className="feira-project-invite">
                     <div className="feira-project-invite-top">
                       <strong>{member.name}</strong>
-                      <span className="feira-project-tag" data-tone={member.confirmed ? "done" : "neutral"}>
-                        {member.confirmed && <Check size={13} aria-hidden="true" />}
+                      <span className="feira-project-tag" data-tone={member.isResponsible ? "owner" : member.confirmed ? "done" : member.isExternal ? "member" : "pending"}>
+                        {member.isResponsible ? <ShieldCheck size={14} aria-hidden="true" /> : member.confirmed ? <Check size={14} aria-hidden="true" /> : member.isExternal ? null : <Clock3 size={14} aria-hidden="true" />}
                         {member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Membro externo" : "Pendente"}
                       </span>
                     </div>
@@ -125,7 +125,7 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
                               setManual(null);
                               setFeedback(null);
                             }} />
-                          <button type="submit" className="feira-project-button"
+                          <button type="submit" className="feira-project-button feira-project-button--primary"
                             disabled={working !== null || (!unsaved && Boolean(member.expectedStudentNumber))}>
                             {working === member.id ? "A guardar…" : "Guardar"}
                           </button>
@@ -133,11 +133,11 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
                         {!member.expectedStudentNumber && <p className="feira-project-note">Guarda o número antes de partilhar o link.</p>}
                         {canShare && (
                           <div className="feira-project-actions">
-                            <button className="feira-project-button" type="button" onClick={() => void share(member, "copy")}>
+                            <button className={`feira-project-button${typeof navigator.share !== "function" ? " feira-project-button--primary" : ""}`} type="button" onClick={() => void share(member, "copy")}>
                               <Copy size={15} aria-hidden="true" /> Copiar link <span className="sr-only">de {member.name}</span>
                             </button>
                             {typeof navigator.share === "function" && (
-                              <button className="feira-project-button" type="button" onClick={() => void share(member, "share")}>
+                              <button className="feira-project-button feira-project-button--primary" type="button" onClick={() => void share(member, "share")}>
                                 <Share2 size={15} aria-hidden="true" /> Partilhar <span className="sr-only">link de {member.name}</span>
                               </button>
                             )}

@@ -78,3 +78,42 @@
   .feira-project-card-actions { width:100%; justify-content:space-between; }
   .feira-project-academic { width:100%; }
 }
+
+/* Colour communicates status independently of the category, with text/icons always present. */
+.feira-project-tag[data-tone="pending"] { color:#774710; background:#fff0d2; border:1px solid #ecd19e; }
+.feira-project-tag[data-tone="owner"] { color:#244862; background:#e4eff9; border:1px solid #c4ddee; }
+.feira-project-tag[data-tone="member"] { color:#4e5158; background:#eeedf0; border:1px solid #dcdae2; }
+.feira-project-tag[data-tone="done"] { color:#1d573d; background:#e2f1e7; border:1px solid #c8e4d2; }
+.feira-project-tag[data-tone="rejected"] { color:#912d2b; background:#fae7e5; border:1px solid #efcbc7; }
+.feira-project-tag svg { flex:none; }
+.feira-project-card[data-stage="PENDING"] { border-top:3px solid #d59c4f; }
+.feira-project-button.feira-project-button--primary {
+  background:#236341; color:#fff; border-color:#236341;
+}
+.feira-project-button.feira-project-button--primary:not(:disabled):hover {
+  background:#184e32; border-color:#184e32; color:#fff;
+}
+.feira-project-button.feira-project-button--primary:focus-visible { outline-color:#1d573d; }
+.feira-project-button.feira-project-button--primary:disabled { background:#e5ede8; color:#394a40; border-color:#d5e4da; opacity:1; }
+.feira-profile-photo {
+  display:flex; align-items:center; gap:13px; padding:clamp(12px,3vw,19px);
+  border:1px solid #e3ded6; border-radius:19px; background:#fff; margin:0 0 16px; min-width:0;
+}
+.feira-avatar { flex:none; display:grid; place-items:center; overflow:hidden; width:52px; height:52px; border-radius:17px; color:#275740; background:#e4f0e7; font-size:17px; font-weight:550; }
+.feira-avatar img { width:100%; height:100%; object-fit:cover; }
+.feira-profile-photo-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
+.feira-profile-photo-copy h2 { margin:0; font-size:16px; line-height:1.25; font-weight:520; }
+.feira-profile-photo-copy p { display:flex; align-items:center; gap:5px; margin-top:4px; color:#5d6570; font-size:12px; line-height:1.45; }
+.feira-profile-photo-copy p svg { color:#236341; flex:none; }
+.feira-photo-preview { display:grid; justify-items:center; gap:7px; padding:15px; border-radius:15px; color:#5d6570; font-size:13px; background:#fff; border:1px solid #e3ded6; text-align:center; }
+.feira-photo-preview .feira-avatar { width:76px; height:76px; border-radius:22px; font-size:22px; }
+.feira-photo-dialog { max-width:540px; }
+.feira-photo-actions { justify-content:flex-end; }
+@media(max-width:560px) {
+  .feira-profile-photo { display:grid; grid-template-columns:auto minmax(0,1fr); }
+  .feira-profile-photo .feira-project-button { grid-column:1/-1; width:100%; }
+}
+@media(max-width:370px) {
+  .feira-photo-actions { display:grid; grid-template-columns:minmax(0,1fr); }
+  .feira-photo-actions .feira-project-button { width:100%; }
+}

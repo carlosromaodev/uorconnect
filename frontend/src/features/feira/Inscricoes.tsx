@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, ClipboardList, FileText, FolderOpen, GraduationCap, Lightbulb, Package, Search, Store, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, ClipboardList, Clock3, FileText, FolderOpen, GraduationCap, Lightbulb, Package, Search, ShieldCheck, Store, UsersRound } from "lucide-react";
 import { api, isAuthError, setToken, type StudentOwnedSubmissionListItem, type StudentSubmissionReceipt, type SubmissionTeamMember } from "@/lib/api";
 import { redirectToStudentLogin } from "@/lib/auth-routing";
 import ProjectInvites from "./ProjectInvites";
+import ProfilePhoto from "./ProfilePhoto";
+import ExhibitorManual from "./ExhibitorManual";
 import { canManageProjectInvites } from "./project-invite";
 import "./meus-projetos.css";
 import "./feira-options-motion.css";
@@ -30,7 +32,16 @@ const formatDate = (input: string) => {
 };
 
 function StatusTag({ status, label }: { status: StudentOwnedSubmissionListItem["status"]; label: string }) {
-  return <span className="feira-project-tag" data-tone={status === "APPROVED" ? "done" : status === "REJECTED" ? "rejected" : "neutral"}>{label}</span>;
+  const tone = status === "APPROVED" ? "done" : status === "REJECTED" ? "rejected" : "pending";
+  const Icon = status === "APPROVED" ? CheckCircle2 : status === "REJECTED" ? CircleX : Clock3;
+  return <span className="feira-project-tag" data-tone={tone}><Icon size={15} aria-hidden="true" />{label}</span>;
+}
+
+function RoleTag({ responsible }: { responsible: boolean }) {
+  const Icon = responsible ? ShieldCheck : UsersRound;
+  return <span className="feira-project-tag" data-tone={responsible ? "owner" : "member"}>
+    <Icon size={15} aria-hidden="true" />{responsible ? "Responsável" : "Membro da equipa"}
+  </span>;
 }
 
 function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
@@ -87,7 +98,7 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
         <h1>{receipt.name}</h1>
         <div className="feira-project-actions">
           <StatusTag status={receipt.status} label={receipt.statusLabel} />
-          <span className="feira-project-tag" data-tone="neutral">{receipt.viewerRole === "RESPONSAVEL" ? "Responsável" : "Membro da equipa"}</span>
+          <RoleTag responsible={receipt.viewerRole === "RESPONSAVEL"} />
         </div>
       </div>
       <div className="feira-project-detail-grid">
@@ -105,14 +116,17 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
         <section className="feira-project-section">
           <div className="feira-project-team-head">
             <h2><UsersRound size={19} aria-hidden="true" /> Equipa</h2>
-            {total > 0 && <span className="feira-project-tag" data-tone={confirmed === total ? "done" : "neutral"}>{confirmed}/{total} confirmados</span>}
+            {total > 0 && <span className="feira-project-tag" data-tone={confirmed === total ? "done" : "pending"}>{confirmed === total ? <CheckCircle2 size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />}{confirmed}/{total} confirmados</span>}
           </div>
           {team.length ? (
             <ul className="feira-project-team-view">
               {team.map((member) => (
                 <li key={member.id}>
                   <strong>{member.name}</strong>
-                  <span>{member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Externo" : "Pendente"}</span>
+                  <span className="feira-project-tag" data-tone={member.isResponsible ? "owner" : member.confirmed ? "done" : member.isExternal ? "member" : "pending"}>
+                    {member.isResponsible ? <ShieldCheck size={14} aria-hidden="true" /> : member.confirmed ? <CheckCircle2 size={14} aria-hidden="true" /> : member.isExternal ? null : <Clock3 size={14} aria-hidden="true" />}
+                    {member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Externo" : "Pendente"}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -120,6 +134,7 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
           {canManage && <ProjectInvites project={project} onExpired={onExpired} onTeamUpdated={onTeamUpdated} />}
         </section>
       </div>
+      <ExhibitorManual key={id} project={{ ...project, status: receipt.status, exhibitorPdfPath: receipt.exhibitorPdfPath }} onExpired={onExpired} />
       <div className="feira-project-actions">
         <Link className="feira-project-button" to={`/submissoes/${id}`}><FileText size={17} aria-hidden="true" /> Consultar recibo</Link>
         {canManage && receipt.canEdit && (
@@ -202,6 +217,7 @@ export default function Inscricoes() {
           </Link>
         </div>
       )}
+      {!projectId && items && !error && <ProfilePhoto onExpired={() => returnToLogin(pathname + search)} />}
       {error ? (
         <div className="feira-projects-empty" role="alert">
           <h2>Não foi possível consultar os projectos</h2>
@@ -249,7 +265,7 @@ export default function Inscricoes() {
             const cfg = category[item.type] ?? fallbackCategory;
             const Icon = cfg.icon;
             return (
-              <article key={item.id} className="feira-project-card" data-feira-theme={cfg.palette}>
+              <article key={item.id} className="feira-project-card" data-feira-theme={cfg.palette} data-stage={item.status}>
                 <div className="feira-project-card-head">
                   <span className="feira-project-symbol"><Icon size={23} strokeWidth={1.75} aria-hidden="true" /></span>
                   <StatusTag status={item.status} label={item.statusLabel} />
@@ -258,9 +274,9 @@ export default function Inscricoes() {
                 <h2>{item.name}</h2>
                 <p>{item.description || (item.viewerRole === "RESPONSAVEL" ? "Candidatura submetida por ti." : "Fazes parte desta equipa.")}</p>
                 <div className="feira-project-card-foot">
-                  <span>{item.viewerRole === "RESPONSAVEL" ? "Responsável" : "Membro da equipa"}</span>
+                  <RoleTag responsible={item.viewerRole === "RESPONSAVEL"} />
                   <div className="feira-project-card-actions">
-                    <Link className="feira-project-button" to={detailPath(item.id)}>
+                    <Link className="feira-project-button feira-project-button--primary" to={detailPath(item.id)}>
                       Ver projecto <span className="sr-only">{item.name}</span> <ArrowUpRight size={16} aria-hidden="true" />
                     </Link>
                     <Link className="feira-project-receipt" to={`/submissoes/${item.id}`}>
