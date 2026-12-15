@@ -3,6 +3,8 @@
   --invite-quiet: #f3e9df;
   --invite-quiet-border: #e8d8cb;
   --invite-quiet-ink: #69391f;
+  --invite-hero-bg: #302019;
+  --invite-hero-accent: #edb890;
   width: min(var(--width, calc(100% - 32px)), 958px);
   margin-inline: auto;
   padding-block: clamp(17px, 3.7vw, 36px) max(52px, env(safe-area-inset-bottom));
@@ -15,28 +17,51 @@
   --invite-quiet: #e6f0eb;
   --invite-quiet-border: #cadece;
   --invite-quiet-ink: #245949;
+  --invite-hero-bg: #172f29;
+  --invite-hero-accent: #a1d4c0;
 }
 .team-invite[data-invite-kind="product"] {
   --invite-accent: #515480;
   --invite-quiet: #ececf6;
   --invite-quiet-border: #dddbed;
   --invite-quiet-ink: #414367;
+  --invite-hero-bg: #2a2941;
+  --invite-hero-accent: #c4c3ed;
 }
 .team-invite>.feira-back { justify-self: start; }
-.team-invite-hero, .team-invite-panel {
+.team-invite-panel {
   min-width: 0;
   border: 1px solid #e3ded6;
   border-radius: 20px;
   background: #fffdfa;
 }
 .team-invite-hero {
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
-  align-items: end;
-  gap: 1rem;
-  padding: clamp(19px, 4.6vw, 42px);
-  border-top: 3px solid var(--invite-accent);
-  animation: team-invite-enter .24s ease-out both;
+  gap: clamp(15px, 3vw, 30px);
+  padding: clamp(20px, 4.6vw, 43px);
+  border-radius: clamp(18px, 2.7vw, 26px);
+  background-color: var(--invite-hero-bg);
+  color: #fff9f1;
+  animation: team-invite-enter .25s ease-out both;
 }
+.team-invite-hero::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  border: 1px solid rgb(255 249 241 / .085);
+  border-radius: 50%;
+  box-shadow: 0 0 0 30px rgb(255 249 241 / .035), 0 0 0 61px rgb(255 249 241 / .023);
+  width: clamp(125px, 23vw, 240px);
+  aspect-ratio: 1;
+  right: -56px;
+  top: -80px;
+}
+.team-invite-hero-main { min-width: 0; }
 @keyframes team-invite-enter {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
@@ -56,26 +81,81 @@
   font-weight: 450;
   overflow-wrap: anywhere;
 }
-.team-invite-reference { font-size: .85rem; color: #555e66; overflow-wrap: anywhere; }
-.team-invite-reference span { padding-inline: .16em; }
-.team-invite-progress { min-width: 0; max-width: 230px; }
-.team-invite-progress p { color: #585f66; font-size: .78rem; }
-.team-invite-progress strong { color: #14171c; font-weight: 630; }
+.team-invite-folio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .37rem .56rem;
+  color: var(--invite-hero-accent);
+  font-size: clamp(.61rem, 1.4vw, .71rem);
+  font-weight: 620;
+  letter-spacing: .092em;
+  line-height: 1.28;
+  text-transform: uppercase;
+}
+.team-invite-folio:before {
+  content: "";
+  flex: 0 0 clamp(9px, 1.65vw, 16px);
+  height: 2px;
+  background: var(--invite-hero-accent);
+}
+.team-invite-folio-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 3px;
+}
+.team-invite-hero h1 {
+  margin: clamp(12px, 2vw, 18px) 0 clamp(13px, 2vw, 18px);
+  max-width: 19ch;
+  color: #fff9f1;
+  font-size: clamp(1.92rem, 5.45vw, 3.85rem);
+  line-height: 1.02;
+  letter-spacing: -.057em;
+  font-weight: 455;
+  text-wrap: balance;
+}
+.team-invite-reference { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
+.team-invite-reference > :first-child {
+  border: 1px solid rgb(255 249 241 / .27);
+  padding: .22rem .56rem;
+  border-radius: 999px;
+  color: #fff9f1;
+  font-size: .74rem;
+  line-height: 1.25;
+}
+.team-invite-code {
+  font-size: .72rem;
+  font-weight: 470;
+  color: #e8dbd1;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.team-invite-progress {
+  min-width: 0;
+  padding-top: .72rem;
+  border-top: 1px dashed rgb(255 249 241 / .25);
+}
+.team-invite-progress-copy { display: flex; align-items: baseline; justify-content: space-between; gap: .48rem; }
+.team-invite-progress-copy > :first-child { color: #e8dbd1; font-size: .73rem; font-weight: 450; }
+.team-invite-progress-value { color: #e8dbd1; white-space: nowrap; font-size: .74rem; font-variant-numeric: tabular-nums; }
+.team-invite-progress-value strong { font-size: 1.28rem; color: #fff9f1; font-weight: 570; letter-spacing: -.045em; }
 .team-invite-progress progress {
   display: block;
   width: 100%;
-  height: 5px;
-  margin-top: .38rem;
+  height: 4px;
+  margin-top: .35rem;
   border-radius: 999px;
   overflow: hidden;
   appearance: none;
   border: 0;
-  background: var(--invite-quiet);
-  color: var(--invite-accent);
+  background: rgb(255 249 241 / .16);
+  color: var(--invite-hero-accent);
 }
-.team-invite-progress progress::-webkit-progress-bar { background: var(--invite-quiet); }
-.team-invite-progress progress::-webkit-progress-value { background: var(--invite-accent); }
-.team-invite-progress progress::-moz-progress-bar { background: var(--invite-accent); }
+.team-invite-progress progress::-webkit-progress-bar { background: rgb(255 249 241 / .16); }
+.team-invite-progress progress::-webkit-progress-value { background: var(--invite-hero-accent); }
+.team-invite-progress progress::-moz-progress-bar { background: var(--invite-hero-accent); }
 .team-invite-grid { display: grid; align-items: start; gap: 12px; }
 .team-invite-panel { padding: clamp(17px, 3vw, 28px); }
 .team-invite-panel h2 {
@@ -177,7 +257,11 @@
 .team-invite--notice, .team-invite-loader { max-width: 680px; }
 .team-invite-loader { display: flex; align-items: center; gap: .6rem; min-height: 90px; }
 @media (min-width: 760px) {
-  .team-invite-hero { grid-template-columns: minmax(0,1fr) 175px; }
+  .team-invite-hero--with-progress { grid-template-columns: minmax(0,1fr) clamp(145px, 22vw, 199px); align-items: end; }
+  .team-invite-progress { border-top: 0; border-left: 1px dashed rgb(255 249 241 / .28); padding: 4px 0 4px clamp(15px, 3vw, 27px); }
+  .team-invite-progress-copy { display: block; }
+  .team-invite-progress-value { margin-block: .15rem .38rem; }
+  .team-invite-progress-value strong { font-size: clamp(1.8rem, 3vw, 2.25rem); }
   .team-invite-grid { grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -203,4 +287,5 @@
 .team-invite-login .nucleus-number-field span { position: absolute; left: .66rem; font-size: .69rem; font-weight: 650; color: #62686e; pointer-events: none; }
 .team-invite-login .nucleus-number-field input { min-width: 0; padding-left: 2.65rem; }
 .team-invite-login form button[type="submit"] { background: var(--invite-accent); color: #fff; }
+
 

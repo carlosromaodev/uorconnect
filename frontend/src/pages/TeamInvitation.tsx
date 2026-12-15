@@ -139,15 +139,22 @@ export default function TeamInvitation() {
   return (
     <section className="team-invite" data-invite-kind={submission.type.toLowerCase()}>
       <Link to="/" className="feira-back"><ArrowLeft size={16} aria-hidden="true" /> Feira da UÓR</Link>
-      <header className="team-invite-hero">
-        <div>
-          <p className="team-invite-eyebrow">Convite de equipa · Feira da UÓR</p>
+      <header className={team.totalMembers > 0 ? "team-invite-hero team-invite-hero--with-progress" : "team-invite-hero"}>
+        <div className="team-invite-hero-main">
+          <p className="team-invite-folio">
+            <span>Convite de equipa</span><span className="team-invite-folio-dot" aria-hidden="true" /><span>Feira da UÓR</span>
+          </p>
           <h1>{submission.name}</h1>
-          <p className="team-invite-reference">{submission.typeLabel} <span aria-hidden="true">·</span> {submission.referenceCode}</p>
+          <p className="team-invite-reference">
+            <span>{submission.typeLabel}</span><span className="team-invite-code">{submission.referenceCode}</span>
+          </p>
         </div>
         {team.totalMembers > 0 && (
           <div className="team-invite-progress">
-            <p><strong>{count} de {team.totalMembers}</strong> confirmados</p>
+            <div className="team-invite-progress-copy">
+              <p>Equipa confirmada</p>
+              <p className="team-invite-progress-value"><strong>{count}</strong><span> de {team.totalMembers}</span></p>
+            </div>
             <progress aria-label="Membros confirmados" max={team.totalMembers} value={count} />
           </div>
         )}
@@ -238,4 +245,5 @@ export default function TeamInvitation() {
     </section>
   );
 }
+
 
