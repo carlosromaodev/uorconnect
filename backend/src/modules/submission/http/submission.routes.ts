@@ -1845,7 +1845,11 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
       });
 
       const config = await getPublicConfig();
-      return reply.send(buildStudentSubmissionReceiptResponse(updated, config));
+      return reply.send({
+        ...buildStudentSubmissionReceiptResponse(updated, config),
+        viewerRole: "RESPONSAVEL",
+        canManageSubmission: true,
+      });
     });
 
     protectedApp.patch("/:id/presentation/mine", {
