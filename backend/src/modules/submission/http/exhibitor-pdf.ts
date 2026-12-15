@@ -8,7 +8,7 @@ import { escapeHtml, formatDateLabel, loadLogoDataUri, renderPdfFromHtml } from 
 import { buildSubmissionSlug, normalizeTeamMembersInput } from "../domain/submission-format";
 import { getSubmissionTypeLabel, isCompetitionEligible } from "../domain/submission-policy";
 import { buildSubmissionTeamPayload, normalizeSubmissionMemberKey } from "./submission-team";
-import { isPaymentConfirmedByAdmin } from "../../payments/payment-status";
+import { isSubmissionPaymentSatisfied } from "../../payments/payment-status";
 import {
   buildCredentialPassPrintContent,
   categoryTheme,
@@ -2920,7 +2920,7 @@ export async function generateExhibitorPdfForSubmission(env: Env, submissionId: 
   if (submission.status !== "APPROVED") {
     throw new Error("Submission not approved");
   }
-  if (!isPaymentConfirmedByAdmin(submission.paymentStatus)) {
+  if (!isSubmissionPaymentSatisfied(submission.paymentStatus)) {
     throw new Error("Submission payment not confirmed by admin");
   }
   const team = await buildSubmissionTeamPayload(env, submission);

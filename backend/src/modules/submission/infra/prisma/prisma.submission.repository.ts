@@ -68,7 +68,7 @@ function buildSubmissionWriteData(data: CreateSubmissionInput, options?: { inclu
       paymentProof: data.paymentProof,
       paymentConfirmed: data.paymentConfirmed,
       paymentStatus: data.paymentStatus ?? "PENDING_REVIEW",
-      paymentSubmittedAt: data.paymentSubmittedAt ?? new Date(),
+      paymentSubmittedAt: data.paymentStatus === "NOT_REQUIRED" ? null : (data.paymentSubmittedAt ?? new Date()),
       paymentReviewedAt: data.paymentReviewedAt ?? null,
       paymentReviewedByStudentNumber: data.paymentReviewedByStudentNumber ?? null,
       paymentReviewNote: data.paymentReviewNote ?? null,

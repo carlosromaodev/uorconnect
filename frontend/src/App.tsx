@@ -14,8 +14,8 @@ const queryClient = new QueryClient();
 /** The event is over: its public pages became the memorial. */
 const MEMORIAL_PATHS = ["/inicio", "/descobrir", "/projetos", "/projetos/:id", "/numeros", "/premios", "/galeria"];
 const RETIRED_EVENT_PATHS = [
-  "/agenda", "/submeter", "/cursos", "/cursos/*", "/regras", "/sobre", "/palestrantes", "/faq", "/guia", "/ao-vivo",
-  "/votacao-ao-vivo", "/votacoes/*", "/minha-area", "/completar-perfil", "/submissoes/:id", "/desafio/*", "/desafios",
+  "/agenda", "/cursos", "/cursos/*", "/regras", "/sobre", "/palestrantes", "/faq", "/guia", "/ao-vivo",
+  "/votacao-ao-vivo", "/votacoes/*", "/minha-area", "/desafio/*", "/desafios",
   "/desafios/*", "/formadores/*",
 ];
 const LazyAnalyticsProvider = lazy(() =>
@@ -23,6 +23,11 @@ const LazyAnalyticsProvider = lazy(() =>
 );
 
 const MemorialApp = lazy(() => import("./features/memorial/MemorialApp"));
+const Submeter = lazy(() => import("./pages/Submeter"));
+const SubmissionReceipt = lazy(() => import("./pages/SubmissionReceipt"));
+const CompletarPerfil = lazy(() => import("./pages/CompletarPerfil"));
+const Inscricoes = lazy(() => import("./features/feira/Inscricoes"));
+const FeiraShell = lazy(() => import("./features/feira/FeiraShell"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Admin = lazy(() => import("./pages/Admin"));
 const AdminLoginPage = lazy(() => import("./pages/AdminLoginPage"));
@@ -148,6 +153,13 @@ const AppContent = () => {
                 {RETIRED_EVENT_PATHS.map((path) => <Route key={path} path={path} element={<Navigate to="/inicio" replace />} />)}
                 <Route path="/projeto/:slug" element={<Navigate to="/projetos" replace />} />
 
+                <Route element={<FeiraShell />}>
+                  <Route path="/inscricao" element={<Submeter />} />
+                  <Route path="/submeter" element={<Submeter />} />
+                  <Route path="/inscricoes" element={<Inscricoes />} />
+                  <Route path="/submissoes/:id" element={<SubmissionReceipt />} />
+                  <Route path="/completar-perfil" element={<CompletarPerfil />} />
+                </Route>
                 <Route path="/login" element={<Login />} />
                 <Route path="/admin/login" element={<AdminLoginPage />} />
                 <Route path="/admin" element={<Admin />} />

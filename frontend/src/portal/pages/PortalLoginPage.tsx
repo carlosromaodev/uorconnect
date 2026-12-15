@@ -11,6 +11,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import "@/features/feira/feira.css";
 import { useNavigate, Link } from "react-router-dom";
 import { StudentLoginForm } from "@/components/auth/StudentLoginForm";
 import { JuryLoginForm } from "@/components/auth/JuryLoginForm";
@@ -102,6 +103,7 @@ export function PortalLoginPage({
   referralLoading = false,
 }: PortalLoginPageProps) {
   const navigate = useNavigate();
+  const fairLogin = /^\/(?:inscricoes|inscricao|submeter|submissoes)(?:[/?]|$)/.test(redirectTo);
   const [authMode, setAuthMode] = useState<AuthMode>("student");
   const [loginStage, setLoginStage] = useState<LoginStage>("idle");
   const [effectiveRedirect, setEffectiveRedirect] = useState(redirectTo);
@@ -221,7 +223,7 @@ export function PortalLoginPage({
   }, [passportReferralLoginOnly]);
 
   return (
-    <div className="relative min-h-screen bg-slate-50 px-4 py-8 text-slate-950 sm:px-6">
+    <div className={`relative min-h-screen bg-slate-50 px-4 py-8 text-slate-950 sm:px-6${fairLogin ? " feira feira-login" : ""}`}>
       <main className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-[420px] flex-col justify-center">
         <section className="w-full">
           <motion.div
@@ -230,9 +232,9 @@ export function PortalLoginPage({
             transition={{ duration: 0.4, ease }}
             className="mb-5 flex flex-col items-center gap-3 text-center"
           >
-            <img src="/uorconnect-logo-navbar.png" alt="UOR Connect" className="h-16 w-auto max-w-[190px] object-contain" />
+            <img src={fairLogin ? "/memorial/logo.svg" : "/uorconnect-logo-navbar.png"} alt="UOR Connect" className="h-16 w-auto max-w-[190px] object-contain" />
             <p className="max-w-sm text-sm font-semibold leading-6 text-slate-600">
-              {UOR_EVENT_TITLE_PREFIX} {UOR_EVENT_TITLE_HIGHLIGHT}
+              {fairLogin ? "Inscrição na feira" : <>{UOR_EVENT_TITLE_PREFIX} {UOR_EVENT_TITLE_HIGHLIGHT}</>}
             </p>
           </motion.div>
 
@@ -252,7 +254,7 @@ export function PortalLoginPage({
                   </p>
                   <h2 className="mt-2 text-2xl font-black leading-tight text-slate-950">Iniciar sessão</h2>
                   <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
-                    {passportReferralLoginOnly
+                    {fairLogin ? "Usa a tua conta de estudante para continuar." : passportReferralLoginOnly
                       ? "Este convite é exclusivo para estudantes UOR com sessão académica validada."
                       : "Escolhe o teu tipo de acesso para continuar."}
                   </p>
@@ -275,12 +277,12 @@ export function PortalLoginPage({
                   </div>
                 ) : null}
 
-                {!passportReferralLoginOnly ? (
+                {!fairLogin && !passportReferralLoginOnly ? (
                   <ModeSelector mode={authMode} onChange={setAuthMode} />
                 ) : null}
 
                 <AnimatePresence mode="wait">
-                  {passportReferralLoginOnly || authMode === "student" ? (
+                  {fairLogin || passportReferralLoginOnly || authMode === "student" ? (
                     <motion.div
                       key="student"
                       initial={{ opacity: 0, x: 16 }}
@@ -359,8 +361,8 @@ export function PortalLoginPage({
             transition={{ delay: 0.5, duration: 0.4 }}
             className="mt-5 flex justify-center"
           >
-            <Link to="/" className="text-xs font-medium text-slate-500 hover:text-slate-900 hover:underline">
-              Voltar à página inicial
+            <Link to={fairLogin ? "/inscricao" : "/"} className="text-xs font-medium text-slate-500 hover:text-slate-900 hover:underline">
+              {fairLogin ? "Voltar à inscrição" : "Voltar à página inicial"}
             </Link>
           </motion.div>
         </section>

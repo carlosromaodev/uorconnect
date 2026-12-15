@@ -1,4 +1,5 @@
 export const PAYMENT_STATUSES = [
+  "NOT_REQUIRED",
   "SUBMITTED_BY_USER",
   "PENDING_REVIEW",
   "CONFIRMED_BY_ADMIN",
@@ -13,6 +14,7 @@ export function normalizePaymentStatus(value?: string | null): PaymentStatus {
   if (normalized === "CONFIRMED" || normalized === "APPROVED" || normalized === "CONFIRMED_BY_ADMIN") {
     return "CONFIRMED_BY_ADMIN";
   }
+  if (normalized === "NOT_REQUIRED") return "NOT_REQUIRED";
   if (normalized === "PENDING" || normalized === "PENDING_REVIEW") return "PENDING_REVIEW";
   if (normalized === "REJECTED") return "REJECTED";
   if (normalized === "CANCELED" || normalized === "CANCELLED") return "CANCELED";
@@ -25,6 +27,7 @@ export function isPaymentConfirmedByAdmin(value?: string | null) {
 
 export function paymentStatusLabel(value?: string | null, hasProof = true) {
   const status = normalizePaymentStatus(value);
+  if (status === "NOT_REQUIRED") return "Inscrição gratuita";
   if (status === "CONFIRMED_BY_ADMIN") return "Confirmado pela equipa";
   if (status === "REJECTED") return "Rejeitado";
   if (status === "CANCELED") return "Cancelado";
@@ -40,6 +43,7 @@ export function buildPaymentTimeline(input: {
   reviewNote?: string | null;
 }) {
   const status = normalizePaymentStatus(input.status);
+  if (status === "NOT_REQUIRED") return [];
   const submittedAt = input.submittedAt
     ? new Date(input.submittedAt).toISOString()
     : null;
@@ -73,4 +77,8 @@ export function buildPaymentTimeline(input: {
       note: input.reviewNote ?? null,
     },
   ];
+}
+
+export function isSubmissionPaymentSatisfied(value?: string | null) {
+  return normalizePaymentStatus(value) === "NOT_REQUIRED" || isPaymentConfirmedByAdmin(value);
 }

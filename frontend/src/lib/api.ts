@@ -5970,8 +5970,8 @@ export interface CreateSubmissionInput {
   leaderPhone: string;
   leaderEmail?: string;
   needs: string[];
-  paymentProof: string;
-  paymentConfirmed: true;
+  paymentProof?: string;
+  paymentConfirmed?: true;
   repoUrl?: string;
   websiteUrl?: string;
   observations?: string;
@@ -6010,6 +6010,7 @@ export interface ReviewInput {
 }
 
 export interface SubmissionConfig {
+  paymentRequired?: boolean;
   key: string;
   isOpen: boolean;
   iban: string;

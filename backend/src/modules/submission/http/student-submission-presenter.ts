@@ -1,7 +1,7 @@
 import { getSubmissionTypeLabel, normalizeSubmissionType } from "../domain/submission-policy";
 import { buildSubmissionSlug, formatTeamMembersLabel, normalizeTeamMembersInput } from "../domain/submission-format";
 import { buildSubmissionCommunityUrl } from "./submission-ticket";
-import { buildPaymentTimeline, isPaymentConfirmedByAdmin, paymentStatusLabel } from "../../payments/payment-status";
+import { buildPaymentTimeline, isSubmissionPaymentSatisfied, paymentStatusLabel } from "../../payments/payment-status";
 
 type StudentSubmissionPresenterInput = {
   id: number;
@@ -69,7 +69,7 @@ export function buildStudentSubmissionReceiptResponse(
   const slug = buildSubmissionSlug(submission.name, submission.id);
   const detailPath = `/projeto/${slug}`;
   const receiptPath = `/submissoes/${submission.id}`;
-  const paymentConfirmedByAdmin = isPaymentConfirmedByAdmin(submission.paymentStatus);
+  const paymentConfirmedByAdmin = isSubmissionPaymentSatisfied(submission.paymentStatus);
   const exhibitorPdfPath = submission.status === "APPROVED" && paymentConfirmedByAdmin
     ? `/submissions/${submission.id}/exhibitor-pack.pdf`
     : null;
@@ -123,7 +123,7 @@ export function buildStudentSubmissionReceiptResponse(
       reviewedBy: submission.paymentReviewedByStudentNumber,
       reviewNote: submission.paymentReviewNote,
     }),
-    paymentProofPath: `/submissions/${submission.id}/payment-proof`,
+    paymentProofPath: submission.paymentStatus === "NOT_REQUIRED" ? null : `/submissions/${submission.id}/payment-proof`,
     receiptPath,
     detailPath,
     canEdit: canStudentEditSubmission(submission.status),
@@ -157,7 +157,7 @@ export function buildStudentSubmissionListItem(submission: Pick<
     githubUrl: submission.githubUrl ?? null,
     bannerUrl: submission.bannerUrl ?? null,
     receiptPath: `/submissoes/${submission.id}`,
-    exhibitorPdfPath: submission.status === "APPROVED" && isPaymentConfirmedByAdmin(submission.paymentStatus)
+    exhibitorPdfPath: submission.status === "APPROVED" && isSubmissionPaymentSatisfied(submission.paymentStatus)
       ? `/submissions/${submission.id}/exhibitor-pack.pdf`
       : null,
   };

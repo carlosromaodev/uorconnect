@@ -66,7 +66,7 @@ import {
   setSubmissionTeamMemberExpectedStudentNumber,
 } from "./submission-team";
 import { isStoredMediaUrl, persistMediaValue, resolveStoredMediaFile } from "../../media/application/media-storage";
-import { buildPaymentTimeline, isPaymentConfirmedByAdmin, normalizePaymentStatus, paymentStatusLabel } from "../../payments/payment-status";
+import { buildPaymentTimeline, isSubmissionPaymentSatisfied, normalizePaymentStatus, paymentStatusLabel } from "../../payments/payment-status";
 import { getStudentExhibitorPassportSummary } from "../../exhibitor-scoring/application/exhibitor-passport-student";
 
 const submissionRepo = new PrismaSubmissionRepository();
@@ -135,8 +135,8 @@ const baseSubmissionSchema = z.object({
     z.string().regex(/^data:(application\/pdf|image\/png|image\/jpeg|image\/webp);base64,[A-Za-z0-9+/=]+$/),
     z.string().url(),
     storedMediaUrlSchema
-  ]),
-  paymentConfirmed: z.literal(true),
+  ]).optional(),
+  paymentConfirmed: z.literal(true).optional(),
   repoUrl: z.string().url().optional(),
   websiteUrl: z.string().url().optional(),
   observations: z.string().max(500).optional(),
@@ -1181,7 +1181,7 @@ function buildSubmissionCreateResponse(submission: {
   businessCommunityUrl?: string | null;
   productCommunityUrl?: string | null;
 }) {
-  const communityUrl = submission.status === "APPROVED" && isPaymentConfirmedByAdmin(submission.paymentStatus)
+  const communityUrl = submission.status === "APPROVED" && isSubmissionPaymentSatisfied(submission.paymentStatus)
     ? buildSubmissionCommunityUrl(submission.type, config)
     : null;
 
@@ -1193,7 +1193,7 @@ function buildSubmissionCreateResponse(submission: {
     paymentStatus: submission.paymentStatus ?? "PENDING_REVIEW",
     paymentStatusLabel: paymentStatusLabel(submission.paymentStatus, true),
     boardingPassPath: `/submissions/${submission.id}/boarding-pass.pdf`,
-    paymentProofPath: `/submissions/${submission.id}/payment-proof`,
+    paymentProofPath: submission.paymentStatus === "NOT_REQUIRED" ? null : `/submissions/${submission.id}/payment-proof`,
     receiptPath: `/submissoes/${submission.id}`,
   };
 }
@@ -1228,10 +1228,24 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
   const deleteSubmission = new DeleteSubmission(submissionRepo);
   const publicAppUrl = env.PUBLIC_APP_URL?.replace(/\/$/, "") ?? "http://localhost:5173";
 
+  // A implantação decide o modo; dados enviados pelo candidato não o alteram.
+  const paymentRequired = process.env.UOR_FAIR_FREE_REGISTRATION !== "true";
+  const getPublicConfig = async () => {
+    const config = await getSubmissionConfig.execute();
+    return paymentRequired ? { ...config, paymentRequired } : {
+      ...config, paymentRequired, iban: "", accountName: "",
+      paymentAmount: "Gratuito", paymentInstructions: null,
+      projectCommunityUrl: null, businessCommunityUrl: null, productCommunityUrl: null,
+    };
+  };
+
   app.get("/config", {
     schema: {
       response: {
         200: submissionConfigSchema.extend({
+          paymentRequired: z.boolean(),
+          iban: z.string(),
+          accountName: z.string(),
           key: z.string(),
           createdAt: z.coerce.date(),
           updatedAt: z.coerce.date()
@@ -1239,7 +1253,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
       }
     }
   }, async () => {
-    return getSubmissionConfig.execute();
+    return getPublicConfig();
   });
 
   app.register(async (protectedApp) => {
@@ -1290,7 +1304,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         return reply.code(400).send({ message: themeError });
       }
 
-      const config = await getSubmissionConfig.execute();
+      const config = await getPublicConfig();
       if (!config.isOpen) {
         return reply.code(403).send({ message: "As candidaturas estão fechadas neste momento." });
       }
@@ -1303,11 +1317,14 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         return reply.code(401).send({ message: "Sessão inválida ou expirada. Inicia sessão novamente." });
       }
 
+      if (paymentRequired && (!payload.paymentProof || payload.paymentConfirmed !== true)) {
+        return reply.code(400).send({ message: "É necessário enviar o comprovativo e confirmar o pagamento." });
+      }
       let result;
-      const storedPaymentProof = await persistMediaValue(env, payload.paymentProof, {
+      const storedPaymentProof = paymentRequired && payload.paymentProof ? await persistMediaValue(env, payload.paymentProof, {
         purpose: "submission-payment-proofs",
         allowDocuments: true,
-      });
+      }) : null;
       const storedBannerUrl = await persistMediaValue(env, payload.bannerUrl ?? null, {
         purpose: "submission-banners",
         maxImageDimension: 1600,
@@ -1315,9 +1332,10 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
       try {
         result = await createSubmission.execute({
           ...payload,
-          paymentProof: storedPaymentProof ?? payload.paymentProof,
-          paymentStatus: "PENDING_REVIEW",
-          paymentSubmittedAt: new Date(),
+          paymentProof: paymentRequired ? (storedPaymentProof ?? payload.paymentProof ?? "") : "",
+          paymentConfirmed: paymentRequired,
+          paymentStatus: paymentRequired ? "PENDING_REVIEW" : "NOT_REQUIRED",
+          paymentSubmittedAt: paymentRequired ? new Date() : null,
           paymentReviewedAt: null,
           paymentReviewedByStudentNumber: null,
           paymentReviewNote: null,
@@ -1361,7 +1379,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         });
       }
 
-      const communityUrl = result.status === "APPROVED" && isPaymentConfirmedByAdmin(result.paymentStatus)
+      const communityUrl = result.status === "APPROVED" && isSubmissionPaymentSatisfied(result.paymentStatus)
         ? buildSubmissionCommunityUrl(result.type, config)
         : null;
       const submissionCourse = "course" in payload ? payload.course : null;
@@ -1738,7 +1756,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         return reply.code(404).send({ message: "Submission not found" });
       }
 
-      const config = await getSubmissionConfig.execute();
+      const config = await getPublicConfig();
       const receipt = buildStudentSubmissionReceiptResponse(submission, config);
       return reply.send({
         ...receipt,
@@ -1794,12 +1812,16 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         return reply.code(401).send({ message: "Sessão inválida ou expirada. Inicia sessão novamente." });
       }
 
-      const paymentProof = isSubmissionPaymentProofSelfReference(payload.paymentProof, submissionId)
-        ? existing.paymentProof
-        : await persistMediaValue(env, payload.paymentProof, {
-          purpose: "submission-payment-proofs",
-          allowDocuments: true,
-        }) ?? payload.paymentProof;
+      const requiresPaymentOnEdit = existing.paymentStatus !== "NOT_REQUIRED";
+      if (requiresPaymentOnEdit && (!payload.paymentProof || payload.paymentConfirmed !== true)) {
+        return reply.code(400).send({ message: "É necessário enviar o comprovativo e confirmar o pagamento." });
+      }
+      const paymentProof = requiresPaymentOnEdit && payload.paymentProof
+        ? (isSubmissionPaymentProofSelfReference(payload.paymentProof, submissionId) ? existing.paymentProof
+          : (await persistMediaValue(env, payload.paymentProof, {
+              purpose: "submission-payment-proofs", allowDocuments: true,
+            })) ?? payload.paymentProof)
+        : "";
       const storedBannerUrl = await persistMediaValue(env, payload.bannerUrl ?? null, {
         purpose: "submission-banners",
         maxImageDimension: 1600,
@@ -1809,8 +1831,9 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         ...payload,
         members: normalizedMembers,
         paymentProof,
-        paymentStatus: "PENDING_REVIEW",
-        paymentSubmittedAt: new Date(),
+        paymentConfirmed: requiresPaymentOnEdit,
+        paymentStatus: requiresPaymentOnEdit ? "PENDING_REVIEW" : "NOT_REQUIRED",
+        paymentSubmittedAt: requiresPaymentOnEdit ? new Date() : null,
         paymentReviewedAt: null,
         paymentReviewedByStudentNumber: null,
         paymentReviewNote: null,
@@ -1821,7 +1844,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         studentNumberSnapshot: student.studentNumber,
       });
 
-      const config = await getSubmissionConfig.execute();
+      const config = await getPublicConfig();
       return reply.send(buildStudentSubmissionReceiptResponse(updated, config));
     });
 
@@ -2639,7 +2662,8 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           }),
           401: z.object({ message: z.string() }),
           403: z.object({ message: z.string() }),
-          404: z.object({ message: z.string() })
+          404: z.object({ message: z.string() }),
+          409: z.object({ message: z.string() })
         }
       }
       }, async (request, reply) => {
@@ -2650,10 +2674,14 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
 
         const existingSubmission = await prisma.submission.findFirst({
           where: { id, deletedAt: null },
-          select: { id: true },
+          select: { id: true, paymentStatus: true },
         });
         if (!existingSubmission) {
           return reply.code(404).send({ message: "Submission not found" });
+        }
+
+        if (existingSubmission.paymentStatus === "NOT_REQUIRED") {
+          return reply.code(409).send({ message: "Esta inscrição é gratuita e não tem pagamento a rever." });
         }
 
         const updated = await prisma.submission.update({
@@ -2694,7 +2722,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           },
         });
 
-        if (updated.status === "APPROVED" && isPaymentConfirmedByAdmin(updated.paymentStatus)) {
+        if (updated.status === "APPROVED" && isSubmissionPaymentSatisfied(updated.paymentStatus)) {
           void generateExhibitorPdfForSubmission(env, id).catch((error) => {
             request.log.warn({ err: error, submissionId: id }, "automatic exhibitor PDF generation after payment review failed");
           });
@@ -2776,7 +2804,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
               request.log.warn({ err: error, submissionId: id }, "automatic submission status WhatsApp notification failed");
             }
 
-            if (status === "APPROVED" && isPaymentConfirmedByAdmin(updatedSubmission.paymentStatus)) {
+            if (status === "APPROVED" && isSubmissionPaymentSatisfied(updatedSubmission.paymentStatus)) {
               void (async () => {
                 const result = await generateExhibitorPdfForSubmission(env, id);
                 if (result.created) {
@@ -3041,7 +3069,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           if (!submission) {
             return reply.code(404).send({ message: "Submission not found" });
           }
-          if (!isPaymentConfirmedByAdmin(submission.paymentStatus)) {
+          if (!isSubmissionPaymentSatisfied(submission.paymentStatus)) {
             return reply.code(400).send({ message: "Confirma o pagamento pela organização antes de gerar a credencial/PDF de expositor." });
           }
 
@@ -3100,7 +3128,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           if (!submission) {
             return reply.code(404).send({ message: "Submission not found" });
           }
-          if (!isPaymentConfirmedByAdmin(submission.paymentStatus)) {
+          if (!isSubmissionPaymentSatisfied(submission.paymentStatus)) {
             return reply.code(400).send({ message: "Confirma o pagamento pela organização antes de gerar o link de expositor." });
           }
 
@@ -3448,7 +3476,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
     if (submission.status !== "APPROVED") {
       return reply.code(400).send({ message: "Submission not approved" });
     }
-    if (!isPaymentConfirmedByAdmin(submission.paymentStatus)) {
+    if (!isSubmissionPaymentSatisfied(submission.paymentStatus)) {
       return reply.code(400).send({ message: "Pagamento do expositor ainda não confirmado pela organização." });
     }
 

@@ -55,7 +55,7 @@ function optionalUrlField() {
  * Constrói o schema Zod para o formulário de acordo com o tipo de candidatura.
  * Mensagens de erro seguem o estilo "⚠ " definido no prompt.
  */
-export function buildSubmeterSchema(kind: SubmissionKindSchema) {
+export function buildSubmeterSchema(kind: SubmissionKindSchema, paymentRequired = true) {
   return z
     .object({
       // Identificação — email removido (vem do backend via sessão autenticada)
@@ -118,17 +118,17 @@ export function buildSubmeterSchema(kind: SubmissionKindSchema) {
       agreeRules: z.literal(true, {
         errorMap: () => ({ message: "⚠ Aceita as regras para continuar." }),
       }),
-      paymentConfirmed: z.literal(true, {
+      paymentConfirmed: paymentRequired ? z.literal(true, {
         errorMap: () => ({ message: "⚠ Confirma o pagamento para continuar." }),
-      }),
+      }) : z.boolean(),
 
       // Comprovativo — aceita data-URL ou URL https
-      paymentProof: z
+      paymentProof: paymentRequired ? z
         .string()
         .regex(
           /^(data:|https?:\/\/|\/(?:api\/)?media\/files\/)/,
           "⚠ Seleccione um ficheiro válido (PDF, PNG, JPG ou WEBP)"
-        ),
+        ) : z.string(),
 
       // Equipa
       members: z

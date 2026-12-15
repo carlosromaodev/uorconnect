@@ -14,13 +14,6 @@ function statusTone(status: string) {
   return "bg-amber-500/10 text-amber-700 border-amber-500/20";
 }
 
-const celebrationParticles = [
-  { size: "h-3 w-3", color: "bg-primary/30", top: "top-8", left: "left-[8%]", delay: 0 },
-  { size: "h-2.5 w-2.5", color: "bg-emerald-400/40", top: "top-20", left: "left-[28%]", delay: 0.08 },
-  { size: "h-4 w-4", color: "bg-sky-400/30", top: "top-10", left: "right-[16%]", delay: 0.14 },
-  { size: "h-2.5 w-2.5", color: "bg-primary/40", top: "top-28", left: "right-[30%]", delay: 0.22 },
-];
-
 function PaymentTimeline({ items }: { items?: StudentSubmissionReceipt["paymentTimeline"] }) {
   const visibleItems = (items ?? []).filter((item) => item.label);
   if (visibleItems.length === 0) return null;
@@ -68,7 +61,9 @@ export default function SubmissionReceipt() {
   }, []);
 
   useEffect(() => {
-    if (!Number.isFinite(submissionId) || submissionId <= 0) {
+    setReceipt(null);
+    setLoading(true);
+    if (!Number.isSafeInteger(submissionId) || submissionId <= 0) {
       setLoading(false);
       return;
     }
@@ -85,7 +80,7 @@ export default function SubmissionReceipt() {
 
         if (isAuthError(error)) {
           setToken(null);
-          navigate("/login", { replace: true });
+          navigate(`/login?redirect=${encodeURIComponent("/submissoes/" + submissionId)}`, { replace: true });
           return;
         }
 
@@ -149,7 +144,7 @@ export default function SubmissionReceipt() {
             <h1 className="text-2xl font-bold">Recibo indisponível</h1>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">Esta submissão não foi encontrada ou já não está acessível na tua sessão.</p>
             <Button asChild className="mt-6 rounded-xl">
-              <Link to="/minha-area">Ir para Minha Área</Link>
+              <Link to="/inscricoes">Minhas inscrições</Link>
             </Button>
           </div>
         </div>
@@ -158,7 +153,7 @@ export default function SubmissionReceipt() {
   }
 
   return (
-    <div className="page-section uor-page-bg">
+    <div className="page-section feira-receipt">
       <div className="page-shell-narrow space-y-6 sm:space-y-8">
         <motion.section
           initial={{ opacity: 0, y: 14 }}
@@ -166,21 +161,6 @@ export default function SubmissionReceipt() {
           transition={{ duration: 0.28, ease: "easeOut" }}
           className="surface-card relative overflow-hidden border-border/70 bg-[linear-gradient(145deg,rgba(253,131,5,0.14),rgba(255,255,255,0.98),rgba(34,61,66,0.10))] p-0"
         >
-          <div className="absolute inset-x-0 top-0 h-1.5 bg-[linear-gradient(90deg,#FD8305,#223D42)]" />
-          <div className="absolute -right-10 top-10 h-32 w-32 rounded-full bg-primary/12 blur-3xl" />
-          <div className="absolute left-8 top-12 h-24 w-24 rounded-full bg-emerald-500/10 blur-3xl" />
-          {receipt.status === "APPROVED"
-            ? celebrationParticles.map((particle, index) => (
-              <motion.span
-                key={`${particle.top}-${particle.left}-${index}`}
-                className={`pointer-events-none absolute ${particle.top} ${particle.left} ${particle.size} rounded-full ${particle.color}`}
-                initial={{ opacity: 0, scale: 0.4, y: 8 }}
-                animate={{ opacity: [0.15, 0.8, 0.2], scale: [0.8, 1.2, 0.9], y: [0, -10, 0] }}
-                transition={{ duration: 2.8, delay: particle.delay, repeat: Infinity, repeatType: "mirror" }}
-              />
-            ))
-            : null}
-
           <div className="grid min-w-0 gap-0 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,360px)]">
             <div className="min-w-0 p-4 sm:p-6 lg:p-8">
               <div className="flex flex-wrap items-center gap-3">
@@ -195,11 +175,11 @@ export default function SubmissionReceipt() {
               <div className="mt-6 space-y-3">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary shadow-sm">
                   <Sparkles className="h-3.5 w-3.5" />
-                  Talão de embarque
+                  Recibo de inscrição
                 </div>
                 <h1 className="safe-break font-heading text-3xl font-bold leading-tight sm:text-4xl">{receipt.name}</h1>
                 <p className="max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base">
-                  Este é o teu recibo canónico. Podes voltar aqui mais tarde pela tua área do estudante sem depender do ecrã de sucesso inicial.
+                  Consulta o estado desta candidatura em <Link className="underline" to="/inscricoes">Minhas inscrições</Link>.
                 </p>
               </div>
 
@@ -260,7 +240,7 @@ export default function SubmissionReceipt() {
               <div className="mt-5 grid gap-3">
                 <Button className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => void handleDownload()} disabled={downloading}>
                   {downloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                  Baixar talão em PDF
+                  Descarregar recibo em PDF
                 </Button>
                 <Button variant="outline" className="h-auto min-h-11 justify-start rounded-xl border-white/10 bg-transparent px-4 py-3 text-left whitespace-normal text-white hover:bg-white/10" onClick={() => void handleCopyLegend()}>
                   <Copy className="mr-2 h-4 w-4" />
@@ -300,7 +280,7 @@ export default function SubmissionReceipt() {
           </div>
         </motion.section>
 
-        <PaymentTimeline items={receipt.paymentTimeline} />
+        {receipt.paymentStatus === "NOT_REQUIRED" ? <p className="surface-card p-4 text-sm font-semibold">Inscrição gratuita. Não foi solicitado nenhum pagamento.</p> : <PaymentTimeline items={receipt.paymentTimeline} />}
 
         <div className="responsive-two-col items-start">
           <section className="surface-card min-w-0 space-y-5 p-4 sm:p-6">
@@ -351,24 +331,19 @@ export default function SubmissionReceipt() {
           </section>
 
           <section className="min-w-0 space-y-5">
-            <ResponsiveDocumentViewer
+            {paymentProofSource && <ResponsiveDocumentViewer
               title="Comprovativo submetido"
-              description="O preview fica sempre dentro de um container controlado para não rebentar a responsividade."
+              description="Este é o ficheiro que anexaste à candidatura."
               source={paymentProofSource}
-              fileName={paymentProofSource ? "Comprovativo da submissão" : null}
-            />
+              fileName="Comprovativo da submissão"
+            />}
 
             <div className="surface-card min-w-0 p-4 sm:p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Links úteis</p>
               <div className="mt-4 grid gap-3">
-                {receipt.detailPath ? (
-                  <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal">
-                    <Link to={receipt.detailPath}>
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Ver página pública
-                    </Link>
-                  </Button>
-                ) : null}
+                <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal">
+                  <Link to="/inscricoes">Minhas inscrições</Link>
+                </Button>
                 {receipt.websiteUrl ? (
                   <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal">
                     <a href={receipt.websiteUrl} target="_blank" rel="noreferrer">

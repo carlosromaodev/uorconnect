@@ -78,6 +78,7 @@ export default function MemorialApp() {
       <div className="m-error">
         <img src="/memorial/logo.svg" alt="UÓR Connect" style={{ height: 24, margin: "0 auto" }} />
         <p>Não foi possível abrir o memorial agora. Verifique a ligação e tente outra vez.</p>
+        <Link className="m-enter" to="/inscricao"><span>Inscrição na feira</span><span><IconArrowRight color="#fff" /></span></Link>
         <button type="button" className="m-cta" onClick={() => query.refetch()}>Tentar outra vez</button>
       </div>
     );
@@ -262,7 +263,10 @@ function IntroScreen({ memorial }: { memorial: Memorial }) {
             <div><b>{fmt(memorial.totals.voters)}</b><span>estudantes</span></div>
           </div>
           <Link to="/inicio" className="m-enter" style={up(0.9)}>
-            <span>Entrar no memorial</span><span><IconArrowRight size={18} color="#fff" width={1.9} /></span>
+            <span>Abrir memorial</span><span><IconArrowRight size={18} color="#fff" width={1.9} /></span>
+          </Link>
+          <Link to="/inscricao" className="m-enter m-enter-fair" style={up(0.97)}>
+            <span>Inscrição<small>Nova feira</small></span><span aria-hidden="true"><IconArrowRight size={18} color="#fff" width={1.9} /></span>
           </Link>
           <Link to={ADMIN_HREF} className="m-intro-admin" style={{ animation: "mUp .6s 1s both" }}><IconLock size={14} />Entrar na administração</Link>
         </div>

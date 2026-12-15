@@ -1,0 +1,201 @@
+@font-face {
+  font-family: Lexend;
+  src: url("/nucleo/lexend-latin.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
+
+/* The same paper, ink, typeface and terracotta as the Memorial. */
+html:has(.feira), html:has(.feira) body { background: #f7f4ef; padding-bottom: 0; }
+.feira {
+  --primary: 19 58% 38%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 19 60% 48%;
+  --foreground: 218 17% 9%;
+  --muted: 34 27% 95%;
+  --muted-foreground: 213 9% 40%;
+  --input: 35 16% 83%;
+  --border: 37 19% 86%;
+  --accent: 32 61% 93%;
+  --accent-foreground: 16 50% 29%;
+  --page: #f7f4ef;
+  --ink: #14171c;
+  --clay: #994927;
+  --note: #5d6570;
+  --edge: #e3ded6;
+  --max: 1080px;
+  --width: min(calc(100% - clamp(36px, 9vw, 88px)), var(--max));
+  background: var(--page);
+  color: var(--ink);
+  min-height: 100dvh;
+  font: 400 15px/1.5 Lexend, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.feira :is(h1,h2,h3,h4,button,input,textarea,select,label,.font-heading) { font-family: inherit; }
+.feira :is(a,button,input,textarea,select):focus-visible { outline: 2px solid var(--clay); outline-offset: 3px; }
+.feira-header, .feira-start, .feira .page-shell-narrow {
+  width: var(--width);
+  margin-inline: auto;
+  max-width: none;
+  padding-inline: 0;
+}
+.feira-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding-block: max(21px,env(safe-area-inset-top)) 21px;
+  border-bottom: 1px solid var(--edge);
+}
+.feira-header img { height: clamp(18px, 4.4vw, 23px); width: auto; }
+.feira-nav, .feira-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--note);
+  transition: color .18s, background .18s;
+}
+.feira-nav {
+  background: #fff;
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  font-weight: 500;
+  font-size: clamp(11.5px, 3vw, 13px);
+  padding-inline: clamp(10px, 3vw, 17px);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.feira-nav:hover, .feira-back:hover { color: var(--clay); }
+.feira-start {
+  display: grid;
+  grid-template-columns: .95fr 1.05fr;
+  gap: clamp(40px, 7vw, 95px);
+  align-items: center;
+  min-height: min(735px, calc(100svh - 100px));
+  padding-block: 56px 90px;
+  animation: feira-in .38s ease-out both;
+}
+.feira-start h1, .feira-list h1, .feira-form-heading h1 {
+  font-size: clamp(36px, 5.25vw, 65px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -.052em;
+  text-wrap: balance;
+  color: var(--ink);
+  margin: 10px 0 20px;
+}
+.feira-start .feira-back { margin-bottom: clamp(24px, 6vh, 60px); }
+.feira-kicker {
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+  color: var(--clay);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.feira-kicker:before { content: ""; width: 25px; height: 2px; border-radius: 2px; background: #d8784a; }
+.feira-intro p, .feira-tip, .feira-list p { font-size: 15px; line-height: 1.65; color: var(--note); max-width: 42ch; }
+.feira-state { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 26px; font-size: 13px; font-weight: 450; }
+.feira-state span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #f4e3d8;
+  color: #854429;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.feira-state span::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.feira-state[data-open="true"] span { color: #276344; background: #e0efdf; }
+.feira-options { display: grid; gap: 10px; }
+.feira-option {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  border-radius: 21px;
+  border: 1px solid var(--edge);
+  background: #fff;
+  width: 100%;
+  gap: clamp(12px, 1.6vw, 20px);
+  padding: clamp(18px, 2vw, 27px);
+  color: var(--ink);
+  transition: background .2s, border-color .2s, transform .25s;
+}
+.feira-option:not(:disabled):hover { border-color: #d8784a; transform: translateY(-2px); }
+.feira-option:disabled { cursor: not-allowed; background: #ffffffb8; }
+.feira-option > span:not(.feira-icon) { display: grid; gap: 5px; flex: 1; overflow-wrap: anywhere; }
+.feira-option > svg { color: var(--clay); flex: none; }
+.feira-option:disabled > svg { color: var(--note); }
+.feira-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: #fbede4; color: var(--clay); flex: none; }
+.feira-option strong { font-size: 19px; line-height: 1.2; letter-spacing: -.032em; font-weight: 500; }
+.feira-option small, .feira-tip { font-size: 13px; color: var(--note); line-height: 1.5; }
+.feira-tip { margin: 16px 6px 0; max-width: 49ch; }
+.feira-list { width: var(--width); max-width: 660px; margin: 46px auto; }
+.feira-list h1, .feira-form-heading h1 { font-size: clamp(32px,4vw,48px); margin-bottom: 28px; }
+.feira-form { padding: 22px 0 max(62px,env(safe-area-inset-bottom)); }
+.feira-form-heading .feira-back { margin-bottom: 18px; }
+.feira-form form.responsive-two-col { grid-template-columns: minmax(0,1fr) minmax(292px,.51fr); }
+.feira-form form > :is(section,aside) { min-width: 0; }
+.feira-form aside { position: sticky; top: 24px; }
+.feira .surface-card, .feira .surface-card:hover, .feira-login main section > .bg-white {
+  border: 1px solid var(--edge);
+  border-radius: 21px;
+  background: #fff;
+  box-shadow: none;
+}
+.feira .surface-card h2, .feira .font-black { font-weight: 500; letter-spacing: -.03em; }
+.feira .surface-card .field-note { color: var(--note); font-size: 12.5px; font-weight: 400; line-height: 1.5; }
+.feira .surface-card [role="alert"] { color: #a42622; font: inherit; font-size: 13px; }
+.feira :is(input,textarea,[role="combobox"]) { min-width: 0; background: #fdfcfb; border-color: #d9d4cc; box-shadow: none; }
+.feira [role="combobox"] > span { text-align: left; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.feira .surface-card .input-invalid { border-color: #a42622; }
+.feira .surface-card button[type="submit"] { min-height: 48px; height: auto; line-height: 1.35; white-space: normal; }
+.feira-phone { display: flex; align-items: center; gap: 9px; }
+.feira-phone span { font-size: 14px; white-space: nowrap; }
+.feira-form .feira-proof { background: #fcf7f2; border-color: #cf996e; overflow-wrap: anywhere; }
+.feira-form .feira-proof:focus-within { outline: 2px solid var(--clay); outline-offset: 3px; }
+.feira-payment { margin-top: 14px; border-radius: 15px; padding: 16px; display: grid; gap: 4px; background: var(--page); font-size: 13px; overflow-wrap: anywhere; }
+.feira-payment strong { font-size: 15px; font-weight: 500; }
+.feira .premium-check-card { box-shadow: none; background: transparent; cursor: pointer; }
+.feira .premium-check-card:has([aria-checked="true"]) { background: #fcf7f2; border-color: #cf996e; }
+.feira-form .responsive-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.feira .bg-slate-50 { background: var(--page); }
+.feira .bg-slate-900, .feira .bg-slate-950 { background-color: var(--ink); }
+.feira-login img[alt="UOR Connect"] { height: 27px; }
+.feira-login .bg-gradient-to-r { background: #d8784a; }
+.feira-receipt .shadow-lg, .feira-receipt .shadow-sm { box-shadow: none; }
+.feira-receipt .surface-card [class*="xl:grid-cols"] { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 1000px) {
+  .feira-receipt .surface-card [class*="xl:grid-cols"] { grid-template-columns: minmax(0,1fr) 280px; }
+}
+@media (max-width: 914px) {
+  .feira-start { grid-template-columns: 1fr; min-height: auto; max-width: 588px; gap: 25px; padding-block: 12px max(44px,env(safe-area-inset-bottom)); }
+  .feira-start .feira-back { margin-bottom: 20px; }
+  .feira-state { margin-top: 16px; }
+  .feira-form form.responsive-two-col { grid-template-columns: minmax(0,1fr); }
+  .feira-form aside { position: static; }
+  .feira .surface-card :is(input,textarea,[role="combobox"]) { font-size: 16px; }
+}
+@media (max-width: 610px) {
+  .feira-header { padding-block: max(15px,env(safe-area-inset-top)) 15px; }
+  .feira-header img { max-width: 33vw; object-fit: contain; }
+  .feira-intro p { font-size: 14px; }
+  .feira-option { padding: 16px 13px; border-radius: 18px; }
+  .feira-option strong { font-size: 17px; }
+  .feira-option small { font-size: 12.5px; }
+  .feira-icon { width: 40px; height: 40px; border-radius: 13px; }
+  .feira-form .surface-card { padding: 18px 15px; }
+  .feira-form .responsive-grid { grid-template-columns: minmax(0,1fr); }
+  .feira-form .surface-card .grid { grid-template-columns: minmax(0,1fr); }
+  .feira-form .surface-card .feira-payment { font-size: 12px; }
+  .feira-login main { min-height: auto; }
+}
+@keyframes feira-in { from { transform: translateY(6px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .feira, .feira * { transition: none !important; animation: none !important; }
+}

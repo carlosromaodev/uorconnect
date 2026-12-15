@@ -1,3 +1,4 @@
+import FeiraOptionPicker from "@/features/feira/FeiraOptionPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,11 +13,8 @@ import {
   Package,
   Paperclip,
   Plus,
-  ShieldX,
-  ShieldCheck,
   Store,
   Trash2,
-  Info,
 } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -45,7 +43,7 @@ import {
   MAX_SUBMISSION_TEAM_MEMBERS,
 } from "./submeter-team";
 import { buildRoutePath, redirectToStudentLogin } from "@/lib/auth-routing";
-import { getOfficialCourseFieldValue } from "@/lib/official-courses";
+import { getOfficialCourseFieldValue, getOfficialCourseSelectOptions } from "@/lib/official-courses";
 import { syncStudentProfileIfNeeded } from "@/lib/student-profile";
 import { toAbsoluteAssetUrl } from "@/lib/student-documents";
 
@@ -82,28 +80,24 @@ const submissionKinds: Array<{
   label: string;
   description: string;
   icon: typeof Lightbulb;
-  gradient: string;
 }> = [
   {
     id: "projeto",
     label: "Expor Projeto",
-    description: "Projeto académico ou tecnológico.",
+    description: "Investigação, protótipo ou solução tecnológica.",
     icon: Lightbulb,
-    gradient: "from-[hsl(var(--area-iot))]/20 to-primary/10",
   },
   {
     id: "negocio",
     label: "Expor Negócio",
-    description: "Startup, empresa ou ideia de negócio.",
+    description: "Empresa, startup ou proposta de serviço.",
     icon: Store,
-    gradient: "from-[hsl(var(--area-negocio))]/20 to-[hsl(var(--area-negocio))]/10",
   },
   {
     id: "produto",
     label: "Expor Produto",
-    description: "Produto físico ou digital.",
+    description: "Produto físico, digital ou híbrido.",
     icon: Package,
-    gradient: "from-[hsl(var(--area-produto))]/20 to-[hsl(var(--area-produto))]/10",
   },
 ];
 
@@ -149,11 +143,11 @@ function getSubmissionCopy(kind: SubmissionKind | null) {
 
 const defaultConfig: SubmissionConfig = {
   key: "default",
-  isOpen: true,
-  iban: "AO006 0055 0000 3295 0561 10379",
-  accountName: "Universidade Óscar Ribas",
-  paymentAmount: "3.500 Kz",
-  paymentInstructions: "Confirma a transferência antes de finalizar a candidatura.",
+  isOpen: false,
+  iban: "",
+  accountName: "",
+  paymentAmount: "",
+  paymentInstructions: "",
   projectCommunityUrl: null,
   businessCommunityUrl: null,
   productCommunityUrl: null,
@@ -236,7 +230,7 @@ function fieldError(
       {shouldShow ? (
         <motion.p
           key={`err-${key}`}
-          id={id}
+          id={id || errorId(key)}
           role="alert"
           aria-live="polite"
           initial={{ opacity: 0, y: -4 }}
@@ -262,7 +256,7 @@ function inputCls(
 ) {
   const hasError = Boolean(errors[key]);
   const hasValue = Array.isArray(value) ? value.length > 0 : Boolean(value);
-  if (touched && hasError) return `${base} input-invalid`;
+  if (hasError) return `${base} input-invalid`;
   if (touched && hasValue) return `${base} input-valid`;
   return base;
 }
@@ -358,6 +352,9 @@ export default function Submeter() {
   const editId = Number(searchParams.get("editar"));
   const isEditMode = Number.isFinite(editId) && editId > 0;
 
+  const requestedKind = submissionKinds.find(({ id }) => id === searchParams.get("tipo"))?.id ?? null;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<SubmissionConfig>(defaultConfig);
@@ -384,39 +381,54 @@ export default function Submeter() {
   useEffect(() => {
     let active = true;
 
-    Promise.all([
-      api.submissions.config().catch(() => defaultConfig),
-      api.auth.me(),
-      isEditMode ? api.submissions.receipt(editId) : Promise.resolve(null),
-    ])
-      .then(([submissionConfig, currentStudent, receipt]) => {
-        if (!active) return;
+    setLoading(true);
+    setLoadFailed(false);
 
-        setConfig(submissionConfig);
-        setStudent(currentStudent);
-        setEditingReceipt(receipt);
+    // This choice is public. Never infer open registration or payment details
+    // when the administration's configuration cannot be loaded.
+    async function prepare() {
+      const submissionConfig = await api.submissions.config();
+      if (!active) return;
+      if (typeof submissionConfig.isOpen !== "boolean") throw new Error("Estado indisponível");
+      setConfig(submissionConfig);
+      if (!isEditMode && (!requestedKind || !submissionConfig.isOpen)) {
+        setKind(null);
+        return;
+      }
+      const [currentStudent, receipt] = await Promise.all([
+        api.auth.me(),
+        isEditMode ? api.submissions.receipt(editId) : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      if (isEditMode && !receipt) throw new Error("Recibo indisponível");
+      setStudent(currentStudent);
+      setEditingReceipt(receipt);
 
-        if (receipt) {
-          const nextKind = typeFromReceipt(receipt.type);
-          const nextForm = hydrateFromStudent(mapReceiptToForm(receipt), currentStudent);
-          setKind(nextKind);
-          latestPaymentProofRef.current = nextForm.paymentProof;
-          selectedPaymentProofFileRef.current = null;
-          setForm(nextForm);
-          setTouchedFields({});
-          setErrors({});
-          return;
-        }
-
-        setForm((current) => {
-          const nextForm = hydrateFromStudent(current, currentStudent);
-          latestPaymentProofRef.current = nextForm.paymentProof;
-          selectedPaymentProofFileRef.current = null;
-          return nextForm;
-        });
+      if (receipt) {
+        const nextKind = typeFromReceipt(receipt.type);
+        const nextForm = hydrateFromStudent(mapReceiptToForm(receipt), currentStudent);
+        setKind(nextKind);
+        latestPaymentProofRef.current = nextForm.paymentProof;
+        selectedPaymentProofFileRef.current = null;
+        setForm(nextForm);
         setTouchedFields({});
         setErrors({});
-      })
+        return;
+      }
+
+      setKind(requestedKind);
+      setMemberInput("");
+      setForm(() => {
+        const nextForm = hydrateFromStudent(emptyFormState, currentStudent);
+        latestPaymentProofRef.current = nextForm.paymentProof;
+        selectedPaymentProofFileRef.current = null;
+        return nextForm;
+      });
+      setTouchedFields({});
+      setErrors({});
+    }
+
+    prepare()
       .catch((error) => {
         if (!active) return;
 
@@ -430,7 +442,7 @@ export default function Submeter() {
           return;
         }
 
-        toast.error(error instanceof Error ? error.message : "Não foi possível preparar a submissão.");
+        setLoadFailed(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -439,9 +451,12 @@ export default function Submeter() {
     return () => {
       active = false;
     };
-  }, [editId, isEditMode, location, navigate]);
+  }, [editId, isEditMode, location, navigate, requestedKind, retry]);
 
   const selectedKind = useMemo(() => submissionKinds.find((entry) => entry.id === kind) ?? null, [kind]);
+  const paymentRequired = editingReceipt
+    ? editingReceipt.paymentStatus !== "NOT_REQUIRED"
+    : config.paymentRequired !== false;
   const previewDocumentSource = form.paymentProof || toAbsoluteAssetUrl(editingReceipt?.paymentProofPath);
   const editingLocked = Boolean(isEditMode && editingReceipt && !editingReceipt.canEdit);
   const submissionCopy = useMemo(() => getSubmissionCopy(kind), [kind]);
@@ -465,7 +480,7 @@ export default function Submeter() {
   const validateField = (key: SubmissionFieldKey, nextForm: SubmissionFormState, nextKind: SubmissionKind | null = kind) => {
     if (!nextKind) return null;
 
-    const parsed = buildSubmeterSchema(nextKind).safeParse(nextForm);
+    const parsed = buildSubmeterSchema(nextKind, paymentRequired).safeParse(nextForm);
     if (parsed.success) return null;
     return parsed.error.issues.find((issue) => String(issue.path[0] ?? "form") === key)?.message ?? null;
   };
@@ -511,7 +526,7 @@ export default function Submeter() {
       return;
     }
 
-    setKind(nextKind);
+    navigate("/submeter?tipo=" + nextKind);
     setTouchedFields({});
     setErrors({});
     setForm((current) => hydrateFromStudent(current, student));
@@ -616,15 +631,15 @@ export default function Submeter() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!kind) return;
+    if (!kind || saving) return;
 
-    if (proofReading) {
+    if (paymentRequired && proofReading) {
       toast.info("Aguarda o carregamento do comprovativo terminar.");
       return;
     }
 
-    let resolvedPaymentProof = form.paymentProof || latestPaymentProofRef.current;
-    if (!resolvedPaymentProof && selectedPaymentProofFileRef.current) {
+    let resolvedPaymentProof = paymentRequired ? (form.paymentProof || latestPaymentProofRef.current) : "";
+    if (paymentRequired && !resolvedPaymentProof && selectedPaymentProofFileRef.current) {
       try {
         resolvedPaymentProof = await resolvePaymentProofForSubmit();
       } catch (error) {
@@ -633,7 +648,7 @@ export default function Submeter() {
       }
     }
 
-    const hydratedSubmissionForm = hydrateFromStudent({ ...form, paymentProof: resolvedPaymentProof }, student);
+    const hydratedSubmissionForm = { ...form, paymentProof: resolvedPaymentProof };
     const submissionForm = {
       ...hydratedSubmissionForm,
       members: buildSubmissionMembers({
@@ -641,7 +656,7 @@ export default function Submeter() {
         members: hydratedSubmissionForm.members,
       }),
     };
-    const parsed = buildSubmeterSchema(kind).safeParse(submissionForm);
+    const parsed = buildSubmeterSchema(kind, paymentRequired).safeParse(submissionForm);
     if (!parsed.success) {
       const nextErrors = parsed.error.issues.reduce<Record<string, string>>((acc, issue) => {
         const key = String(issue.path[0] ?? "form");
@@ -649,6 +664,9 @@ export default function Submeter() {
         return acc;
       }, {});
       setErrors(nextErrors);
+      setTouchedFields(Object.fromEntries(Object.keys(nextErrors).map((key) => [key, true])));
+      const formElement = event.currentTarget;
+      requestAnimationFrame(() => formElement?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: "center" }));
       toast.error("Revê os campos destacados antes de continuar.");
       return;
     }
@@ -688,8 +706,7 @@ export default function Submeter() {
         leaderName: submissionForm.leaderName.trim(),
         leaderPhone: formatSubmissionPhone(submissionForm.phoneDigits),
         needs: submissionForm.needs,
-        paymentProof: submissionForm.paymentProof,
-        paymentConfirmed: true,
+        ...(paymentRequired ? { paymentProof: submissionForm.paymentProof, paymentConfirmed: true as const } : {}),
         repoUrl: submissionForm.repoUrl.trim() || undefined,
         websiteUrl: submissionForm.websiteUrl.trim() || undefined,
         observations: observations || undefined,
@@ -729,6 +746,16 @@ export default function Submeter() {
     }
   };
 
+  if (loadFailed) {
+    return (
+      <div className="feira-list" role="alert">
+        <h1>Inscrição indisponível</h1>
+        <p>Não foi possível carregar os dados da candidatura. Confirma a ligação e tenta novamente.</p>
+        <button className="feira-nav mt-5" onClick={() => setRetry((n) => n + 1)}>Tentar novamente</button>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="page-section">
@@ -744,94 +771,44 @@ export default function Submeter() {
 
   if (!kind) {
     return (
-      <div className="min-h-screen py-12 md:py-20">
-        <div className="container mx-auto max-w-4xl px-4">
-          <motion.section
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: "easeOut" }}
-            className="mb-8 text-center"
-          >
-            <h1 className="text-3xl font-bold sm:text-4xl">Submeter expositor</h1>
-          </motion.section>
-
-          <div className="mb-8 grid gap-3 md:grid-cols-[1fr_0.9fr]">
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${config.isOpen ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>
-                  {config.isOpen ? <ShieldCheck className="h-5 w-5" /> : <ShieldX className="h-5 w-5" />}
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Status</p>
-                  <h2 className="font-heading text-lg font-bold">{config.isOpen ? "Aberto" : "Fechado"}</h2>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-              <div className="flex items-start gap-3">
-                <Info className="mt-1 h-5 w-5 text-primary" />
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Pagamento</p>
-                  <p className="mt-2 font-mono text-sm font-semibold">{config.iban}</p>
-                  <p className="mt-2 text-sm text-foreground">{config.accountName}</p>
-                  <p className="text-sm font-semibold text-primary">{config.paymentAmount}</p>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {submissionKinds.map((entry, index) => {
-              const Icon = entry.icon;
-              return (
-                <motion.button
-                  key={entry.id}
-                  type="button"
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.06, duration: 0.24, ease: "easeOut" }}
-                  onClick={() => handlePickKind(entry.id)}
-                  disabled={!config.isOpen && !isEditMode}
-                  className={`overflow-hidden rounded-2xl border border-border bg-gradient-to-br ${entry.gradient} p-5 text-left shadow-sm transition-all ${!config.isOpen && !isEditMode ? "cursor-not-allowed opacity-60" : "hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"}`}
-                >
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white/80">
-                    <Icon className="h-5 w-5 text-primary" />
-                  </div>
-                  <h2 className="font-heading text-lg font-bold text-foreground">{entry.label}</h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{entry.description}</p>
-                </motion.button>
-              );
-            })}
+      <section className="feira-start" aria-labelledby="feira-title">
+        <div className="feira-intro">
+          <Link className="feira-back" to="/"><ArrowLeft size={16} /> Voltar ao início</Link>
+          <div className="feira-kicker">Expositores</div>
+          <h1 id="feira-title">Inscrição na feira</h1>
+          <p>{config.isOpen
+            ? paymentRequired
+              ? "Escolhe o que vais apresentar. Entra com a tua conta de estudante, indica a equipa e anexa o comprovativo."
+              : "Escolhe o que vais apresentar. Entra com a tua conta de estudante e indica a equipa. A inscrição é gratuita."
+            : "Aqui poderás inscrever a tua equipa e escolher o que vais apresentar na próxima feira."}</p>
+          <div className="feira-state" data-open={config.isOpen} role="status">
+            <span>{config.isOpen ? "Inscrições abertas" : "Inscrições encerradas"}</span>
+            {config.isOpen && config.paymentAmount ? <b>{config.paymentAmount}</b> : null}
           </div>
         </div>
-      </div>
+        <div>
+          <FeiraOptionPicker
+            options={submissionKinds}
+            disabled={!config.isOpen && !isEditMode}
+            onPick={handlePickKind}
+          />
+          <p className="feira-tip">{config.isOpen
+            ? "O recibo fica disponível em Minhas inscrições após o envio."
+            : "As opções ficam disponíveis assim que a organização abrir as inscrições."}</p>
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className="uor-page-bg min-h-screen py-10 md:py-16">
+    <div className="feira-form">
       <div className="page-shell-narrow">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-          <button type="button" onClick={() => !isEditMode && setKind(null)} className="mb-4 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary">
-            <ArrowLeft className="h-4 w-4" />
-            {isEditMode ? "Ajustar submissão atual" : "Voltar à seleção"}
-          </button>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-              {selectedKind ? <selectedKind.icon className="h-5 w-5 text-primary" /> : null}
-            </div>
-            <h1 className="text-3xl font-bold md:text-4xl">{selectedKind?.label}</h1>
-          </div>
-        </motion.div>
-
-        <div className="surface-card mb-6 overflow-hidden border-border/70 bg-card p-4">
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-sm font-medium text-foreground">
-              <span className={`mr-2 inline-block h-2 w-2 rounded-full ${config.isOpen ? "bg-primary" : "bg-destructive"}`}></span>
-              {config.isOpen ? "Candidaturas abertas" : "Candidaturas fechadas"}
-            </p>
-          </div>
+        <div className="feira-form-heading">
+          <Link className="feira-back" to={isEditMode ? editingReceipt?.receiptPath || "/inscricoes" : "/inscricao"}>
+            <ArrowLeft size={16} />{isEditMode ? "Voltar ao recibo" : "Voltar à seleção"}
+          </Link>
+          <div className="feira-kicker">{isEditMode ? "Editar inscrição" : "Inscrição na feira"}</div>
+          <h1>{selectedKind?.label}</h1>
         </div>
 
         {editingLocked ? (
@@ -842,6 +819,52 @@ export default function Submeter() {
 
         <form onSubmit={handleSubmit} className="responsive-two-col items-start">
           <section className="space-y-6">
+            <div className="surface-card space-y-5 p-6">
+              <div>
+                <h2 className="text-xl font-semibold">Responsável</h2>
+                <p className="field-note mt-1">Confirma os teus dados. As alterações também actualizam o teu perfil de estudante.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="leaderName">Nome completo</Label>
+                <Input id="leaderName" autoComplete="name" value={form.leaderName}
+                  aria-invalid={Boolean(errors.leaderName)} aria-describedby={errors.leaderName ? errorId("leaderName") : undefined}
+                  onChange={(e) => updateField("leaderName", e.target.value)}
+                  className={inputCls(errors, "leaderName", form.leaderName, undefined, isTouched("leaderName"))} />
+                {fieldError(errors, "leaderName")}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+                <div className="min-w-0 space-y-2">
+                  <Label htmlFor="phoneDigits">Telemóvel</Label>
+                  <div className="feira-phone">
+                    <span>+244 9</span>
+                    <Input id="phoneDigits" type="tel" inputMode="numeric" placeholder="XX XXX XXX"
+                      aria-invalid={Boolean(errors.phoneDigits)} aria-describedby={errors.phoneDigits ? errorId("phoneDigits") : undefined}
+                      value={form.phoneDigits}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "");
+                        updateField("phoneDigits", digits.length > 8 ? normalizeSubmissionPhoneDigits(digits) : digits);
+                      }}
+                      className={inputCls(errors, "phoneDigits", form.phoneDigits)} />
+                  </div>
+                  {fieldError(errors, "phoneDigits")}
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <Label htmlFor="academicCourse">Curso académico</Label>
+                  <Select value={form.academicCourse} onValueChange={(value) => updateField("academicCourse", value)}>
+                    <SelectTrigger id="academicCourse" aria-invalid={Boolean(errors.academicCourse)}
+                      className={inputCls(errors, "academicCourse", form.academicCourse)}>
+                      <SelectValue placeholder="Seleciona o curso" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getOfficialCourseSelectOptions(form.academicCourse).map((course) => (
+                        <SelectItem key={course} value={course}>{course}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldError(errors, "academicCourse")}
+                </div>
+              </div>
+            </div>
             <div className="surface-card space-y-5 p-6">
               <div>
                 <h2 className="text-xl font-semibold">Dados da candidatura</h2>
@@ -1023,13 +1046,13 @@ export default function Submeter() {
                   <h2 className="text-xl font-semibold">Equipa</h2>
                   <p className="field-note mt-1">Tu és o 1.º membro automaticamente. Adiciona os restantes nomes. Até 17 membros.</p>
                 </div>
-                <span className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
-                  {visibleTeamMembers.length} membro(s)
+                <span className="shrink-0 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
+                  {visibleTeamMembers.length} {visibleTeamMembers.length === 1 ? "membro" : "membros"}
                 </span>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row">
-                <Input value={memberInput} onChange={(event) => setMemberInput(event.target.value)} placeholder={memberInputPlaceholder} className="h-11 flex-1 rounded-xl px-4 text-base md:text-sm" />
+                <Input aria-label="Nome do membro a adicionar" value={memberInput} onChange={(event) => setMemberInput(event.target.value)} placeholder={memberInputPlaceholder} className="h-11 flex-1 rounded-xl px-4 text-base md:text-sm" />
                 <Button type="button" onClick={handleAddMember} className="h-11 rounded-xl">
                   <Plus className="mr-2 h-4 w-4" />
                   Adicionar
@@ -1054,7 +1077,7 @@ export default function Submeter() {
                           {isResponsible ? (
                             <span className="h-9 shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground">1.º</span>
                           ) : (
-                            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-xl" onClick={() => handleRemoveMember(member)}>
+                            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-xl" aria-label={`Remover ${member}`} onClick={() => handleRemoveMember(member)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
@@ -1068,11 +1091,17 @@ export default function Submeter() {
 
             <div className="surface-card space-y-5 p-6">
               <div>
-                <h2 className="text-xl font-semibold">Pagamento e necessidades</h2>
+                <h2 className="text-xl font-semibold">{paymentRequired ? "Pagamento e necessidades" : "Necessidades da exposição"}</h2>
+                {paymentRequired ? <div className="feira-payment">
+                  <strong>{config.paymentAmount} · {config.accountName}</strong>
+                  <span>IBAN: {config.iban}</span>
+                  {config.paymentInstructions && <span>{config.paymentInstructions}</span>}
+                </div> : <p className="mt-2 text-sm">Inscrição gratuita. Não é necessário anexar comprovativo.</p>}
               </div>
 
+              {paymentRequired && <>
               <label
-                className={`grid cursor-pointer gap-4 rounded-[18px] border border-dashed p-5 transition-all ${
+                className={`feira-proof grid cursor-pointer gap-4 rounded-[18px] border border-dashed p-5 transition-all ${
                   isDragging ? "border-primary bg-primary/10 shadow-[0_18px_36px_rgba(255,94,0,0.14)]" : "border-primary/30 bg-[linear-gradient(135deg,rgba(255,94,0,0.05),rgba(0,184,148,0.06))] hover:border-primary/50 hover:bg-primary/5"
                 }`}
                 onDragOver={handleDragOver}
@@ -1081,7 +1110,7 @@ export default function Submeter() {
               >
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{form.paymentProofName || "Selecionar PDF ou imagem do comprovativo"}</p>
-                  <p className="mt-1 text-xs leading-6 text-muted-foreground">PDF, PNG, JPG ou WEBP.</p>
+                  <p className="mt-1 text-xs leading-6 text-muted-foreground">PDF, PNG, JPG ou WEBP, até 5 MB.</p>
                 </div>
                 <div className="inline-flex h-11 w-fit items-center justify-center rounded-xl bg-primary/10 px-4 text-sm font-semibold text-primary">
                   <Paperclip className="mr-2 h-4 w-4" />
@@ -1089,8 +1118,9 @@ export default function Submeter() {
                 </div>
                 <input
                   type="file"
+                  aria-label="Comprovativo de pagamento"
                   accept="application/pdf,image/png,image/jpeg,image/webp"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(event) => {
                     const input = event.currentTarget;
                     const file = input.files?.[0] ?? null;
@@ -1120,6 +1150,7 @@ export default function Submeter() {
                 source={previewDocumentSource}
                 fileName={form.paymentProofName || (editingReceipt?.paymentProofPath ? "Comprovativo atual" : null)}
               />
+              </>}
 
               <div className="responsive-grid">
                 {needsOptions.map((option) => (
@@ -1130,11 +1161,13 @@ export default function Submeter() {
                 ))}
               </div>
 
+              {paymentRequired && <>
               <label className="premium-check-card">
                 <Checkbox checked={form.paymentConfirmed} onCheckedChange={(value) => updateField("paymentConfirmed", Boolean(value) as true)} className="mt-1" />
                 <span className="text-sm leading-6">Confirmo que já fiz a transferência e anexei o respetivo comprovativo.</span>
               </label>
               {fieldError(errors, "paymentConfirmed")}
+              </>}
 
               <label className="premium-check-card">
                 <Checkbox checked={form.agreeRules} onCheckedChange={(value) => updateField("agreeRules", Boolean(value) as true)} className="mt-1" />
@@ -1160,13 +1193,13 @@ export default function Submeter() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Tipo</p>
                   <p className="mt-2 text-sm font-semibold">{selectedKind?.label}</p>
                 </div>
-                <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
+                {paymentRequired && <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">IBAN</p>
                   <p className="mt-2 break-words text-sm font-semibold">{config.iban}</p>
-                </div>
+                </div>}
                 <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Montante</p>
-                  <p className="mt-2 text-sm font-semibold">{config.paymentAmount}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{paymentRequired ? "Montante" : "Inscrição"}</p>
+                  <p className="mt-2 text-sm font-semibold">{paymentRequired ? config.paymentAmount : "Gratuita"}</p>
                 </div>
                 {editingReceipt ? (
                   <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
@@ -1192,7 +1225,7 @@ export default function Submeter() {
                   {proofReading ? "A carregar comprovativo" : isEditMode ? "Atualizar e voltar ao recibo" : "Submeter e abrir recibo"}
                 </Button>
                 <Button asChild variant="outline" className="h-11 rounded-xl">
-                  <Link to="/minha-area">Ir para Minha Área</Link>
+                  <Link to="/inscricoes">Minhas inscrições</Link>
                 </Button>
               </div>
             </div>

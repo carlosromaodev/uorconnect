@@ -1,13 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
 import type { Memorial, MemorialPhoto, MemorialProject } from "./memorial-types";
 
-/**
- * The memorial opens from a snapshot served by the CDN with the site (public/memorial/memorial.json),
- * so it does not wait for the API; the live API answer replaces it as soon as it arrives.
- */
+/** The historical edition is an immutable public snapshot, independent of the next fair. */
 export function useMemorial() {
-  const snapshot = useQuery({
+  return useQuery({
     queryKey: ["memorial-snapshot"],
     queryFn: async (): Promise<Memorial> => {
       const response = await fetch("/memorial/memorial.json");
@@ -19,21 +15,6 @@ export function useMemorial() {
     retry: 1,
     refetchOnWindowFocus: false,
   });
-  const live = useQuery({
-    queryKey: ["memorial"],
-    queryFn: () => api.memorial.get(),
-    staleTime: 5 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-    retry: 1,
-    refetchOnWindowFocus: false,
-  });
-  const data = live.data ?? snapshot.data;
-  return {
-    data,
-    isLoading: !data && (live.isLoading || snapshot.isLoading),
-    isError: !data && live.isError && snapshot.isError,
-    refetch: () => { void snapshot.refetch(); void live.refetch(); },
-  };
 }
 
 const numberFormat = new Intl.NumberFormat("pt-PT");
