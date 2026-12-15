@@ -1,45 +1,113 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
-import { CheckCircle2, Copy, Download, ExternalLink, Loader2, MessageSquareMore, Pencil, QrCode, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Download, ExternalLink, ImageDown, Loader2 } from "lucide-react";
+import { WhatsappLogo } from "@phosphor-icons/react";
 import { toast } from "@/components/ui/sonner";
-import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ResponsiveDocumentViewer } from "@/components/documents/ResponsiveDocumentViewer";
 import { api, type StudentSubmissionReceipt, isAuthError, setToken } from "@/lib/api";
-import { buildSubmissionLegend, downloadBlobFile, formatDateTime, toAbsoluteAssetUrl } from "@/lib/student-documents";
+import { downloadBlobFile, formatDateTime, toAbsoluteAssetUrl } from "@/lib/student-documents";
+import { getShareProofFields, registrationInviteMessage, renderShareProof, whatsappRegistrationShare } from "./submission-receipt-share";
+import "./submission-receipt.css";
 
-function statusTone(status: string) {
-  if (status === "APPROVED") return "bg-emerald-500/10 text-emerald-700 border-emerald-500/20";
-  if (status === "REJECTED") return "bg-rose-500/10 text-rose-700 border-rose-500/20";
-  return "bg-amber-500/10 text-amber-700 border-amber-500/20";
+function PaymentDetails({ receipt }: { receipt: StudentSubmissionReceipt }) {
+  if (receipt.paymentStatus === "NOT_REQUIRED") return null;
+  const proof = toAbsoluteAssetUrl(receipt.paymentProofPath);
+  const items = (receipt.paymentTimeline ?? []).filter((item) => item.label);
+  if (!proof && items.length === 0) return null;
+  return (
+    <details className="feira-proof-details">
+      <summary>Dados do pagamento</summary>
+      <ol className="feira-proof-history">
+        {items.map((item, index) => (
+          <li key={item.key + "-" + index}>
+            <strong>{item.label}</strong>
+            {item.at && <span>{formatDateTime(item.at)}</span>}
+            {item.note && <p>{item.note}</p>}
+          </li>
+        ))}
+      </ol>
+      {proof && <ResponsiveDocumentViewer title="Comprovativo submetido" source={proof} fileName="Comprovativo da submissão" />}
+    </details>
+  );
 }
 
-function PaymentTimeline({ items }: { items?: StudentSubmissionReceipt["paymentTimeline"] }) {
-  const visibleItems = (items ?? []).filter((item) => item.label);
-  if (visibleItems.length === 0) return null;
+function ReceiptShare({ receipt }: { receipt: StudentSubmissionReceipt }) {
+  const [open, setOpen] = useState(false);
+  const [card, setCard] = useState<File | null>(null);
+  const [cardFailed, setCardFailed] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
+  useEffect(() => {
+    if (!open || card) return;
+    let active = true;
+    setCardFailed(false);
+    renderShareProof(getShareProofFields(receipt))
+      .then((file) => { if (active) setCard(file); })
+      .catch(() => { if (active) setCardFailed(true); });
+    return () => { active = false; };
+  }, [open, card, receipt]);
+
+  const supportsFiles = Boolean(card && typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function" && navigator.canShare({ files: [card] }));
+
+  async function shareCard() {
+    if (!card || !supportsFiles) return;
+    setSharing(true);
+    try {
+      await navigator.share({ files: [card], text: registrationInviteMessage });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        toast.error("Não foi possível anexar a imagem. Guarda-a e abre o WhatsApp para enviar.");
+      }
+    } finally {
+      setSharing(false);
+    }
+  }
 
   return (
-    <section className="surface-card min-w-0 p-4 sm:p-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Linha do tempo do pagamento</p>
-        <h2 className="mt-2 text-xl font-semibold">Revisão financeira</h2>
-      </div>
-      <div className="mt-5 grid gap-3">
-        {visibleItems.map((item, index) => (
-          <div key={`${item.key}-${index}`} className="grid gap-3 rounded-2xl border border-border/60 bg-muted/20 p-4 sm:grid-cols-[auto_1fr]">
-            <div className={`mt-1 h-3 w-3 rounded-full ${item.status === "done" ? "bg-emerald-500" : item.status === "current" ? "bg-amber-500" : "bg-slate-300"}`} />
-            <div className="min-w-0">
-              <p className="break-words text-sm font-semibold">{item.label}</p>
-              <p className="mt-1 break-words text-xs text-muted-foreground">
-                {item.at ? formatDateTime(item.at) : "Sem data registada"}
-                {item.by ? ` · Por ${item.by}` : ""}
-              </p>
-              {item.note ? <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground">{item.note}</p> : null}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button type="button" className="feira-proof-button feira-proof-button--whatsapp">
+          <WhatsappLogo size={23} weight="fill" aria-hidden="true" /> Partilhar no WhatsApp
+        </button>
+      </DialogTrigger>
+      <DialogContent className="feira-proof-dialog">
+        <DialogHeader>
+          <DialogTitle>Partilhar com colegas</DialogTitle>
+          <DialogDescription>
+            A imagem mostra a inscrição, sem incluir o teu telefone, os nomes da equipa ou links privados.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="feira-proof-message">
+          <span>Mensagem pronta</span>
+          <p>{registrationInviteMessage}</p>
+        </div>
+        <div className="feira-proof-share-actions">
+          {supportsFiles && (
+            <button type="button" className="feira-proof-button feira-proof-button--whatsapp" disabled={sharing} onClick={() => void shareCard()}>
+              <WhatsappLogo size={22} weight="fill" aria-hidden="true" /> Partilhar imagem e mensagem
+            </button>
+          )}
+          <a className={"feira-proof-button " + (!supportsFiles ? "feira-proof-button--whatsapp" : "feira-proof-button--outline")}
+             href={whatsappRegistrationShare} target="_blank" rel="noopener noreferrer">
+            <WhatsappLogo size={21} weight="fill" aria-hidden="true" /> Abrir WhatsApp com a mensagem
+          </a>
+          {card && (
+            <button type="button" className="feira-proof-button feira-proof-button--outline" onClick={() => downloadBlobFile(card, card.name)}>
+              <ImageDown size={19} aria-hidden="true" /> Guardar imagem do comprovativo
+            </button>
+          )}
+        </div>
+        {supportsFiles ? (
+          <p className="feira-proof-share-hint">Escolhe o WhatsApp no menu de partilha e revê a mensagem antes de enviar.</p>
+        ) : card ? (
+          <p className="feira-proof-share-hint">Para incluir o comprovativo, guarda a imagem e anexa-a na conversa.</p>
+        ) : (
+          <p className="feira-proof-share-hint" role="status">{cardFailed ? "Não foi possível gerar a imagem. A mensagem continua disponível." : "A preparar a imagem do comprovativo…"}</p>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -47,17 +115,14 @@ export default function SubmissionReceipt() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const submissionId = Number(id);
-
   const [loading, setLoading] = useState(true);
   const [receipt, setReceipt] = useState<StudentSubmissionReceipt | null>(null);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    const previousTitle = document.title;
-    document.title = "UOR Connect | Recibo da Submissão";
-    return () => {
-      document.title = previousTitle;
-    };
+    const previous = document.title;
+    document.title = "Comprovativo de inscrição · UOR Connect";
+    return () => { document.title = previous; };
   }, []);
 
   useEffect(() => {
@@ -67,304 +132,88 @@ export default function SubmissionReceipt() {
       setLoading(false);
       return;
     }
-
     let active = true;
-
     api.submissions.receipt(submissionId)
-      .then((data) => {
-        if (!active) return;
-        setReceipt(data);
-      })
+      .then((data) => { if (active && data.id === submissionId) setReceipt(data); })
       .catch((error) => {
         if (!active) return;
-
         if (isAuthError(error)) {
           setToken(null);
-          navigate(`/login?redirect=${encodeURIComponent("/submissoes/" + submissionId)}`, { replace: true });
+          navigate("/login?redirect=" + encodeURIComponent("/submissoes/" + submissionId), { replace: true });
           return;
         }
-
-        toast.error(error instanceof Error ? error.message : "Não foi possível abrir o recibo.");
+        toast.error(error instanceof Error ? error.message : "Não foi possível abrir o comprovativo.");
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [navigate, submissionId]);
 
-  const shareLegend = useMemo(() => (receipt ? buildSubmissionLegend(receipt) : ""), [receipt]);
-  const paymentProofSource = toAbsoluteAssetUrl(receipt?.paymentProofPath);
-
-  const handleCopyLegend = async () => {
-    if (!shareLegend) return;
-
-    try {
-      await navigator.clipboard.writeText(shareLegend);
-      toast.success("Legenda copiada.");
-    } catch {
-      toast.error("Não foi possível copiar a legenda.");
-    }
-  };
-
-  const handleDownload = async () => {
+  async function handleDownload() {
     if (!receipt) return;
-
+    setDownloading(true);
     try {
-      setDownloading(true);
       const pdf = await api.submissions.boardingPassPdf(receipt.id);
-      downloadBlobFile(pdf, `${receipt.referenceCode.toLowerCase()}-talao.pdf`);
+      downloadBlobFile(pdf, receipt.referenceCode.toLowerCase() + "-talao.pdf");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Falha ao baixar o talão.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível descarregar o PDF.");
     } finally {
       setDownloading(false);
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="page-section">
-        <div className="page-shell flex min-h-[60vh] items-center justify-center">
-          <div className="surface-card flex items-center gap-3 px-6 py-5">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <span className="text-sm font-medium text-muted-foreground">A carregar recibo da submissão...</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!receipt) {
-    return (
-      <div className="page-section">
-        <div className="page-shell">
-          <div className="surface-card p-6 sm:p-8">
-            <h1 className="text-2xl font-bold">Recibo indisponível</h1>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">Esta submissão não foi encontrada ou já não está acessível na tua sessão.</p>
-            <Button asChild className="mt-6 rounded-xl">
-              <Link to="/inscricoes">Minhas inscrições</Link>
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   return (
-    <div className="page-section feira-receipt">
-      <div className="page-shell-narrow space-y-6 sm:space-y-8">
-        <motion.section
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: "easeOut" }}
-          className="surface-card relative overflow-hidden border-border/70 bg-[linear-gradient(145deg,rgba(253,131,5,0.14),rgba(255,255,255,0.98),rgba(34,61,66,0.10))] p-0"
-        >
-          <div className="grid min-w-0 gap-0 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,360px)]">
-            <div className="min-w-0 p-4 sm:p-6 lg:p-8">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusTone(receipt.status)}`}>
-                  {receipt.statusLabel}
-                </span>
-                <span className="rounded-full border border-primary/20 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                  {receipt.typeLabel}
-                </span>
-              </div>
-
-              <div className="mt-6 space-y-3">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary shadow-sm">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Recibo de inscrição
-                </div>
-                <h1 className="safe-break font-heading text-3xl font-bold leading-tight sm:text-4xl">{receipt.name}</h1>
-                <p className="max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base">
-                  Consulta o estado desta candidatura em <Link className="underline" to="/inscricoes">Minhas inscrições</Link>.
-                </p>
-              </div>
-
-              <div className="mt-8 responsive-two-col items-start">
-                <div className="min-w-0 rounded-[18px] border border-white/70 bg-white/92 p-4 shadow-sm sm:p-5">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    <QrCode className="h-4 w-4" />
-                    Referência
-                  </div>
-                  <p className="mt-3 break-all font-mono text-2xl font-bold text-slate-900 shadow-[0_0_24px_rgba(253,131,5,0.10)]">{receipt.referenceCode}</p>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Submetido em</p>
-                      <p className="mt-2 break-words text-sm font-semibold">{formatDateTime(receipt.createdAt)}</p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Atualizado em</p>
-                      <p className="mt-2 break-words text-sm font-semibold">{formatDateTime(receipt.updatedAt)}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.24, delay: 0.08, ease: "easeOut" }}
-                  className="min-w-0 rounded-[18px] border border-slate-900/10 bg-slate-950 p-4 text-white shadow-lg sm:p-5"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 shadow-[0_0_22px_rgba(34,211,238,0.18)]">
-                      <CheckCircle2 className="h-6 w-6 text-emerald-300" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/55">Estado atual</p>
-                      <p className="text-lg font-semibold">{receipt.statusLabel}</p>
-                    </div>
-                  </div>
-                  <div className="mt-5 space-y-3">
-                    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">Responsável</p>
-                      <p className="mt-2 break-words text-sm font-semibold">{receipt.leaderName || "Não informado"}</p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">Contacto</p>
-                      <p className="mt-2 break-words text-sm font-semibold">{receipt.leaderPhone || "Não informado"}</p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">Curso</p>
-                      <p className="mt-2 break-words text-sm font-semibold">{receipt.course || "Curso não informado"}</p>
-                    </div>
-                  </div>
-                </motion.div>
-              </div>
-            </div>
-
-            <div className="min-w-0 border-t border-border/70 bg-slate-950 p-4 text-white sm:p-6 xl:border-l xl:border-t-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/55">Ações do recibo</p>
-              <div className="mt-5 grid gap-3">
-                <Button className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => void handleDownload()} disabled={downloading}>
-                  {downloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                  Descarregar recibo em PDF
-                </Button>
-                <Button variant="outline" className="h-auto min-h-11 justify-start rounded-xl border-white/10 bg-transparent px-4 py-3 text-left whitespace-normal text-white hover:bg-white/10" onClick={() => void handleCopyLegend()}>
-                  <Copy className="mr-2 h-4 w-4" />
-                  Copiar legenda
-                </Button>
-                <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl border-white/10 bg-transparent px-4 py-3 text-left whitespace-normal text-white hover:bg-white/10">
-                  <a href={`https://wa.me/?text=${encodeURIComponent(shareLegend)}`} target="_blank" rel="noreferrer">
-                    <MessageSquareMore className="mr-2 h-4 w-4" />
-                    Partilhar no WhatsApp
-                  </a>
-                </Button>
-                {receipt.communityUrl ? (
-                  <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl border-white/10 bg-transparent px-4 py-3 text-left whitespace-normal text-white hover:bg-white/10">
-                    <a href={receipt.communityUrl} target="_blank" rel="noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Abrir comunidade
-                    </a>
-                  </Button>
-                ) : null}
-                {receipt.canEdit ? (
-                  <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl border-white/10 bg-transparent px-4 py-3 text-left whitespace-normal text-white hover:bg-white/10">
-                    <Link to={`/submeter?editar=${receipt.id}`}>
-                      <Pencil className="mr-2 h-4 w-4" />
-                      Editar submissão
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">Legenda pronta</p>
-                <div className="surface-scroll-y mt-3 max-h-[22dvh] rounded-2xl border border-white/10 bg-black/20 p-4 md:max-h-[28dvh]">
-                  <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-white/80">{shareLegend}</pre>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.section>
-
-        {receipt.paymentStatus === "NOT_REQUIRED" ? <p className="surface-card p-4 text-sm font-semibold">Inscrição gratuita. Não foi solicitado nenhum pagamento.</p> : <PaymentTimeline items={receipt.paymentTimeline} />}
-
-        <div className="responsive-two-col items-start">
-          <section className="surface-card min-w-0 space-y-5 p-4 sm:p-6">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Detalhes da candidatura</p>
-              <p className="mt-2 break-words text-sm leading-7 text-muted-foreground">{receipt.description}</p>
-            </div>
-            <div className="responsive-grid">
-              <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Área</p>
-                <p className="mt-2 break-words text-sm font-semibold">{receipt.area}</p>
-              </div>
-              <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Membros</p>
-                <p className="mt-2 text-sm font-semibold">{receipt.teamSize} pessoa(s)</p>
-              </div>
-              {receipt.stage ? (
-                <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Estágio</p>
-                  <p className="mt-2 break-words text-sm font-semibold">{receipt.stage}</p>
-                </div>
-              ) : null}
-              {receipt.category ? (
-                <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Categoria</p>
-                  <p className="mt-2 break-words text-sm font-semibold">{receipt.category}</p>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="min-w-0 rounded-3xl border border-border/60 bg-background/80 p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Equipa</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {receipt.membersList.map((member, index) => (
-                  <div key={`${member}-${index}`} className="min-w-0 rounded-2xl border border-border/60 bg-muted/20 p-4 text-sm font-medium break-words">
-                    {member}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {receipt.observations ? (
-              <div className="min-w-0 rounded-3xl border border-border/60 bg-background/80 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Observações</p>
-                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">{receipt.observations}</p>
-              </div>
-            ) : null}
-          </section>
-
-          <section className="min-w-0 space-y-5">
-            {paymentProofSource && <ResponsiveDocumentViewer
-              title="Comprovativo submetido"
-              description="Este é o ficheiro que anexaste à candidatura."
-              source={paymentProofSource}
-              fileName="Comprovativo da submissão"
-            />}
-
-            <div className="surface-card min-w-0 p-4 sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Links úteis</p>
-              <div className="mt-4 grid gap-3">
-                <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal">
-                  <Link to="/inscricoes">Minhas inscrições</Link>
-                </Button>
-                {receipt.websiteUrl ? (
-                  <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal">
-                    <a href={receipt.websiteUrl} target="_blank" rel="noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Visitar Website
-                    </a>
-                  </Button>
-                ) : null}
-                {receipt.repoUrl ? (
-                  <Button asChild variant="outline" className="h-auto min-h-11 justify-start rounded-xl px-4 py-3 text-left whitespace-normal">
-                    <a href={receipt.repoUrl} target="_blank" rel="noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Abrir repositório
-                    </a>
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </section>
+    <section className="feira-proof-page">
+      <Link className="feira-back" to="/minha-area"><ArrowLeft size={16} aria-hidden="true" /> Meus projectos</Link>
+      {loading ? (
+        <div className="feira-proof-status" role="status">
+          <Loader2 size={21} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> A carregar o comprovativo…
         </div>
-      </div>
-    </div>
+      ) : !receipt ? (
+        <div className="feira-proof-status">
+          <h1>Comprovativo indisponível</h1>
+          <p>A inscrição não foi encontrada ou não está acessível nesta sessão.</p>
+        </div>
+      ) : (
+        <>
+          <article className="feira-proof-card">
+            <div className="feira-proof-kicker"><Check size={15} strokeWidth={2.4} aria-hidden="true" /> Comprovativo de inscrição</div>
+            <h1>Inscrição registada</h1>
+            <p className="feira-proof-project">{receipt.name}</p>
+            <div className="feira-proof-actions" aria-label="Ações do comprovativo">
+              <button type="button" className="feira-proof-button feira-proof-button--primary" onClick={() => void handleDownload()} disabled={downloading}>
+                {downloading ? <Loader2 size={20} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
+                {downloading ? "A preparar o PDF…" : "Descarregar PDF oficial"}
+              </button>
+              <ReceiptShare key={receipt.id} receipt={receipt} />
+            </div>
+            <dl className="feira-proof-meta">
+              <div><dt>Referência</dt><dd>{receipt.referenceCode}</dd></div>
+              <div><dt>Estado</dt><dd>{receipt.statusLabel}</dd></div>
+              <div><dt>Data da inscrição</dt><dd>{formatDateTime(receipt.createdAt)}</dd></div>
+            </dl>
+          </article>
+          <details className="feira-proof-details">
+            <summary>Detalhes da candidatura</summary>
+            <div className="feira-proof-details-body">
+              {receipt.description && <p>{receipt.description}</p>}
+              <dl className="feira-proof-meta">
+                <div><dt>Tipo</dt><dd>{receipt.typeLabel}</dd></div>
+                {receipt.area && <div><dt>Área principal</dt><dd>{receipt.area}</dd></div>}
+                {receipt.teamSize > 0 && <div><dt>Equipa</dt><dd>{receipt.teamSize} {receipt.teamSize === 1 ? "membro" : "membros"}</dd></div>}
+              </dl>
+              <div className="feira-proof-secondary">
+                <Link to={"/minha-area/projetos/" + receipt.id}>Ver projecto e equipa</Link>
+                {receipt.canEdit && <Link to={"/submeter?editar=" + receipt.id}>Editar candidatura</Link>}
+                {receipt.communityUrl && <a href={receipt.communityUrl} target="_blank" rel="noopener noreferrer">Abrir comunidade <ExternalLink size={14} aria-hidden="true" /></a>}
+                {receipt.websiteUrl && <a href={receipt.websiteUrl} target="_blank" rel="noopener noreferrer">Visitar site <ExternalLink size={14} aria-hidden="true" /></a>}
+                {receipt.repoUrl && <a href={receipt.repoUrl} target="_blank" rel="noopener noreferrer">Abrir repositório <ExternalLink size={14} aria-hidden="true" /></a>}
+              </div>
+            </div>
+          </details>
+          <PaymentDetails receipt={receipt} />
+        </>
+      )}
+    </section>
   );
 }
+

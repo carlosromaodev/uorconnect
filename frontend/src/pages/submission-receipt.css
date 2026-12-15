@@ -1,0 +1,126 @@
+.feira-proof-page {
+  width: min(var(--width, calc(100% - 36px)), 830px);
+  margin: 0 auto;
+  padding: clamp(18px, 4vw, 40px) 0 max(48px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+}
+.feira-proof-page > .feira-back { justify-self: start; }
+.feira-proof-card, .feira-proof-details, .feira-proof-status {
+  min-width: 0;
+  border: 1px solid #e3ded6;
+  border-radius: 19px;
+  background: #fffdfa;
+  color: #14171c;
+}
+.feira-proof-card {
+  padding: clamp(21px, 5.5vw, 50px);
+  animation: feira-proof-in .26s ease-out both;
+}
+@keyframes feira-proof-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.feira-proof-kicker {
+  color: #8e4526;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .095em;
+}
+.feira-proof-card h1 {
+  margin: .48rem 0 .44rem;
+  font-size: clamp(1.85rem, 5.6vw, 3.95rem);
+  font-weight: 450;
+  line-height: 1.04;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+.feira-proof-project { margin: 0; color: #525a62; font-size: clamp(1rem, 2.1vw, 1.2rem); overflow-wrap: anywhere; }
+.feira-proof-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
+  gap: .75rem 1rem;
+  border-top: 1px solid #e9e1d7;
+  margin: 1.35rem 0 1.1rem;
+  padding-top: 1.05rem;
+}
+.feira-proof-meta dt { color: #626565; font-size: .73rem; font-weight: 450; }
+.feira-proof-meta dd { font-size: .92rem; font-weight: 550; line-height: 1.4; margin-top: .2rem; overflow-wrap: anywhere; }
+.feira-proof-actions, .feira-proof-share-actions { display: grid; gap: 9px; }
+.feira-proof-actions { margin-top: clamp(15px, 4vw, 25px); }
+.feira-proof-card > .feira-proof-meta { margin-bottom: 0; }
+@media (min-width: 610px) {
+  .feira-proof-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.feira-proof-button {
+  min-height: 48px;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  padding: .7rem .75rem;
+  color: white;
+  font: 550 .875rem/1.28 Lexend,sans-serif;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color .16s ease;
+}
+.feira-proof-button svg { flex-shrink: 0; }
+.feira-proof-button--primary { background: #994927; }
+.feira-proof-button--primary:hover { background: #7d3a21; }
+.feira-proof-button--whatsapp { background: #176747; }
+.feira-proof-button--whatsapp:hover { background: #115239; }
+.feira-proof-button--outline { background: #fffdfa; color: #292e29; border-color: #e3ded6; }
+.feira-proof-button--outline:hover { background: #f3f0ea; }
+.feira-proof-button:disabled { cursor: wait; opacity: .62; }
+.feira-proof-button:focus-visible { outline: 2px solid #8e4526; outline-offset: 2px; }
+.feira-proof-details summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding: .79rem 1rem;
+  font-weight: 550;
+  font-size: .9rem;
+}
+.feira-proof-details-body, .feira-proof-history { padding: 0 1rem 1rem; }
+.feira-proof-details-body p, .feira-proof-history li { overflow-wrap: anywhere; }
+.feira-proof-details-body .feira-proof-meta { margin: .9rem 0; }
+.feira-proof-secondary { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.feira-proof-secondary :is(a,button) { display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; font-size: .81rem; color: #8e4526; text-decoration: underline; text-underline-offset: 3px; }
+.feira-proof-history:empty { display: none; }
+.feira-proof-history li { display: grid; gap: 2px; margin-bottom: .7rem; }
+.feira-proof-history li span { font-size: .81rem; color: #525a62; }
+.feira-proof-status { padding: clamp(20px, 5vw, 42px); }
+.feira-proof-status[role="status"] { display: flex; align-items: center; gap: .7rem; }
+.feira-proof-status h1 { font-size: 1.4rem; font-weight: 550; margin-bottom: .35rem; }
+.feira-proof-dialog {
+  width: min(31rem, calc(100% - 26px));
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  border: 1px solid #e3ded6;
+  border-radius: 18px;
+  background: #fffdfa;
+  color: #14171c;
+  font-family: Lexend,sans-serif;
+  padding: clamp(17px, 5vw, 28px);
+  gap: 13px;
+}
+.feira-proof-dialog h2 { padding-right: 16px; text-align: left; }
+.feira-proof-dialog header, .feira-proof-dialog [id^="radix-"] { text-align: left; }
+.feira-proof-dialog p { overflow-wrap: anywhere; }
+.feira-proof-message { padding: .8rem; background: #f7f4ef; border: 1px solid #e9e1d7; border-radius: 12px; }
+.feira-proof-message span { display: block; font-size: .72rem; color: #62564d; margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .07em; }
+.feira-proof-message p { margin: 0; font-size: .82rem; line-height: 1.55; }
+.feira-proof-share-hint { margin: 0; font-size: .75rem; color: #5d6570; }
+@media (prefers-reduced-motion: reduce) {
+  .feira-proof-card { animation: none; }
+  .feira-proof-button { transition: none; }
+}
+
