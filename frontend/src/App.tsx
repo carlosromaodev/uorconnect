@@ -15,7 +15,7 @@ const queryClient = new QueryClient();
 const MEMORIAL_PATHS = ["/inicio", "/descobrir", "/projetos", "/projetos/:id", "/numeros", "/premios", "/galeria"];
 const RETIRED_EVENT_PATHS = [
   "/agenda", "/cursos", "/cursos/*", "/regras", "/sobre", "/palestrantes", "/faq", "/guia", "/ao-vivo",
-  "/votacao-ao-vivo", "/votacoes/*", "/minha-area", "/desafio/*", "/desafios",
+  "/votacao-ao-vivo", "/votacoes/*", "/desafio/*", "/desafios",
   "/desafios/*", "/formadores/*",
 ];
 const LazyAnalyticsProvider = lazy(() =>
@@ -156,8 +156,11 @@ const AppContent = () => {
                 <Route element={<FeiraShell />}>
                   <Route path="/inscricao" element={<Submeter />} />
                   <Route path="/submeter" element={<Submeter />} />
-                  <Route path="/inscricoes" element={<Inscricoes />} />
+                  <Route path="/inscricoes" element={<Navigate to="/minha-area" replace />} />
+                  <Route path="/minha-area" element={<Inscricoes />} />
+                  <Route path="/minha-area/projetos/:projectId" element={<Inscricoes />} />
                   <Route path="/submissoes/:id" element={<SubmissionReceipt />} />
+                  <Route path="/equipa/:token" element={<TeamInvitation />} />
                   <Route path="/completar-perfil" element={<CompletarPerfil />} />
                 </Route>
                 <Route path="/login" element={<Login />} />
@@ -166,7 +169,6 @@ const AppContent = () => {
                 <Route path="/equipa/credencial/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/convite/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/perfil/:slug" element={<TeamMemberProfile />} />
-                <Route path="/equipa/:token" element={<TeamInvitation />} />
                 <Route path="/validar/:token" element={<PublicValidation />} />
                 <Route path="/estudante-login" element={<UorStudentLogin />} />
                 <Route path="/estudante/*" element={<UorStudentApp />} />

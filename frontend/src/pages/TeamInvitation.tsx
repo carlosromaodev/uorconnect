@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, Loader2, LockKeyhole, UsersRound } from "lucide-react";
 import { StudentLoginForm } from "@/components/auth/StudentLoginForm";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,12 @@ function normalizeStudentNumber(value?: string | null) {
 function resolvePreferredMemberId(
   payload: SubmissionTeamPayload,
   currentStudent?: StudentProfile | null,
+  requestedMemberId?: number | null,
 ) {
+  if (requestedMemberId) {
+    const invitedMember = payload.members.find((member) => !member.isResponsible && member.id === requestedMemberId);
+    return invitedMember?.id ?? null;
+  }
   const studentNumber = normalizeStudentNumber(currentStudent?.studentNumber);
   if (studentNumber) {
     const matchingExpectedMember = payload.members.find((member) => (
@@ -36,6 +41,10 @@ function resolvePreferredMemberId(
 
 export default function TeamInvitation() {
   const { token = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const memberQuery = searchParams.get("membro");
+  const memberId = typeof memberQuery === "string" && /^\d+$/.test(memberQuery) ? Number(memberQuery) : 0;
+  const requestedMemberId = Number.isSafeInteger(memberId) && memberId > 0 ? memberId : null;
   const [team, setTeam] = useState<SubmissionTeamPayload | null>(null);
   const [student, setStudent] = useState<StudentProfile | null>(() => getSessionStudent());
   const [selectedMemberId, setSelectedMemberId] = useState<number | null>(null);
@@ -60,9 +69,7 @@ export default function TeamInvitation() {
       .then((payload) => {
         if (!active) return;
         setTeam(payload);
-        setSelectedMemberId((current) => (
-          current ?? resolvePreferredMemberId(payload, student)
-        ));
+        setSelectedMemberId(resolvePreferredMemberId(payload, getSessionStudent(), requestedMemberId));
       })
       .catch((err) => {
         if (!active) return;
@@ -75,13 +82,18 @@ export default function TeamInvitation() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [requestedMemberId, token]);
 
   const selectedMember = useMemo(
     () => team?.members.find((member) => member.id === selectedMemberId) ?? null,
     [selectedMemberId, team?.members],
   );
   const hasSecretariaSession = Boolean(student?.academicSyncedAt);
+  const sessionNumber = normalizeStudentNumber(student?.studentNumber);
+  const canOpenProject = Boolean(sessionNumber && team?.members.some((member) =>
+    member.confirmed && normalizeStudentNumber(member.studentNumber) === sessionNumber));
+  const visibleMembers = requestedMemberId ? team?.members.filter((member) =>
+    member.id === requestedMemberId && !member.isResponsible) : team?.members;
 
   const handleConfirm = async (
     nextStudent = student,
@@ -101,7 +113,7 @@ export default function TeamInvitation() {
     const expectedStudentNumber = normalizeStudentNumber(memberToConfirm?.expectedStudentNumber);
     const sessionStudentNumber = normalizeStudentNumber(nextStudent.studentNumber);
     if (expectedStudentNumber && expectedStudentNumber !== sessionStudentNumber) {
-      toast.error(`Este lugar está reservado para o número ${expectedStudentNumber}. Entra com essa conta ou pede ao responsável para corrigir.`);
+      toast.error("Este lugar foi reservado para outra conta. Entra com a conta correcta ou fala com o responsável.");
       return;
     }
 
@@ -128,10 +140,10 @@ export default function TeamInvitation() {
     const nextStudent = loggedStudent ?? getSessionStudent();
     setStudent(nextStudent);
     const memberId = team && nextStudent
-      ? resolvePreferredMemberId(team, nextStudent)
+      ? resolvePreferredMemberId(team, nextStudent, requestedMemberId)
       : selectedMemberId;
     if (memberId) setSelectedMemberId(memberId);
-    if (nextStudent) void handleConfirm(nextStudent, memberId);
+    if (nextStudent && !requestedMemberId) void handleConfirm(nextStudent, memberId);
   };
 
   if (loading) {
@@ -189,7 +201,7 @@ export default function TeamInvitation() {
           <section className="rounded-3xl border border-border/60 bg-card p-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold">Seleciona o teu nome</h2>
+                <h2 className="text-lg font-semibold">{requestedMemberId ? "Convite individual" : "Seleciona o teu nome"}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">A confirmação liga a tua conta académica a este projeto.</p>
               </div>
               <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${team.allConfirmed ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700" : "border-amber-500/25 bg-amber-500/10 text-amber-700"}`}>
@@ -198,7 +210,8 @@ export default function TeamInvitation() {
             </div>
 
             <div className="mt-5 space-y-2">
-              {team.members.map((member) => {
+              {!visibleMembers?.length && <p role="alert">Este membro já não está nesta equipa. Pede um novo convite ao responsável.</p>}
+              {visibleMembers?.map((member) => {
                 const selected = selectedMemberId === member.id;
                 return (
                   <button
@@ -215,10 +228,10 @@ export default function TeamInvitation() {
                       <span className="block text-sm font-semibold text-foreground">{member.name}</span>
                       <span className="mt-1 block text-xs text-muted-foreground">
                         {member.confirmed
-                          ? `${member.roleLabel} · ${member.studentName || "Conta confirmada"}${member.studentNumber ? ` · ${member.studentNumber}` : ""}`
+                          ? `${member.roleLabel} · ${member.studentName || "Conta confirmada"}`
                           : `${member.roleLabel} · ${
                               member.expectedStudentNumber
-                                ? `Nº ${member.expectedStudentNumber}`
+                                ? "Número reservado"
                                 : "Aguardando confirmação"
                             }`}
                       </span>
@@ -253,11 +266,6 @@ export default function TeamInvitation() {
             <div className="mt-5 rounded-2xl border border-border/60 bg-muted/10 p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Nome selecionado</p>
               <p className="mt-2 text-base font-semibold">{selectedMember?.name ?? "Seleciona um membro"}</p>
-              {selectedMember?.expectedStudentNumber && !selectedMember.confirmed ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Número indicado: {selectedMember.expectedStudentNumber}
-                </p>
-              ) : null}
               {student ? (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Sessão ativa: {student.name || "Estudante"} · {student.studentNumber}
@@ -291,8 +299,8 @@ export default function TeamInvitation() {
             )}
 
             <Button asChild variant="outline" className="mt-3 h-11 w-full rounded-xl">
-              <Link to={team.submission.detailPath}>
-                Ver página do projeto
+              <Link to={canOpenProject ? `/minha-area/projetos/${team.submission.id}` : "/minha-area"}>
+                {canOpenProject ? "Ver projecto na Minha área" : "Ir para a Minha área"}
                 <ExternalLink className="ml-2 h-4 w-4" />
               </Link>
             </Button>

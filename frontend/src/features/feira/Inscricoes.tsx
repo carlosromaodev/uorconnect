@@ -1,50 +1,232 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { api, isAuthError, setToken, type StudentOwnedSubmissionListItem } from "@/lib/api";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowUpRight, ClipboardList, FileText, FolderOpen, Lightbulb, Package, Plus, Store, UsersRound } from "lucide-react";
+import { api, isAuthError, setToken, type StudentOwnedSubmissionListItem, type StudentSubmissionReceipt, type SubmissionTeamMember } from "@/lib/api";
 import { redirectToStudentLogin } from "@/lib/auth-routing";
+import ProjectInvites from "./ProjectInvites";
+import { canManageProjectInvites } from "./project-invite";
+import "./meus-projetos.css";
+import "./feira-options-motion.css";
 
-export default function Inscricoes() {
-  const navigate = useNavigate();
-  const [items, setItems] = useState<StudentOwnedSubmissionListItem[] | null>(null);
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
+const listPath = "/minha-area";
+const detailPath = (id: number) => `${listPath}/projetos/${id}`;
+const category = {
+  PROJECT: { icon: Lightbulb, palette: "projeto" },
+  BUSINESS: { icon: Store, palette: "negocio" },
+  PRODUCT: { icon: Package, palette: "produto" },
+} as const;
+const fallbackCategory = category.PROJECT;
+const date = new Intl.DateTimeFormat("pt-AO", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Luanda" });
+const formatDate = (input: string) => {
+  const parsed = new Date(input);
+  return Number.isNaN(parsed.getTime()) ? "Não indicada" : date.format(parsed);
+};
+
+function StatusTag({ status, label }: { status: StudentOwnedSubmissionListItem["status"]; label: string }) {
+  return <span className="feira-project-tag" data-tone={status === "APPROVED" ? "done" : status === "REJECTED" ? "rejected" : "neutral"}>{label}</span>;
+}
+
+function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
+  id: number;
+  project: StudentOwnedSubmissionListItem;
+  onTeamUpdated: (members: SubmissionTeamMember[], inviteUrl: string | null) => void;
+  onExpired: () => void;
+}) {
+  const [receipt, setReceipt] = useState<StudentSubmissionReceipt | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const cfg = category[project.type] ?? fallbackCategory;
+  const Icon = cfg.icon;
+  const expire = useNavigate();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     let active = true;
-    const previous = document.title;
-    document.title = "Minhas inscrições · UÓR Connect";
+    setFailed(false);
+    setReceipt(null);
+    api.submissions.receipt(id)
+      .then((details) => {
+        if (active && details.id === id) setReceipt(details);
+        else if (active) setFailed(true);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (isAuthError(err)) {
+          setToken(null);
+          redirectToStudentLogin(expire, pathname, { replace: true });
+        } else setFailed(true);
+      });
+    return () => { active = false; };
+  }, [id, attempt, expire, pathname]);
+
+  if (failed) return (
+    <div className="feira-projects-empty" role="alert">
+      <h1>Projecto indisponível</h1>
+      <p>Não foi possível abrir os dados do projecto nesta sessão.</p>
+      <button className="feira-project-button" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</button>
+    </div>
+  );
+  if (!receipt) return <p className="feira-projects-empty" role="status">A abrir o projecto…</p>;
+
+  const team = project.teamMembers ?? [];
+  const confirmed = project.teamConfirmedMembers ?? team.filter((member) => member.confirmed).length;
+  const total = project.teamTotalMembers ?? team.length;
+  const canManage = receipt.viewerRole === "RESPONSAVEL" && receipt.canManageSubmission === true && canManageProjectInvites(project);
+  return (
+    <article className="feira-project-detail" data-feira-theme={cfg.palette}>
+      <div className="feira-project-hero">
+        <span className="feira-project-symbol"><Icon size={26} strokeWidth={1.75} aria-hidden="true" /></span>
+        <span className="feira-project-eyebrow">{receipt.typeLabel} · {receipt.referenceCode}</span>
+        <h1>{receipt.name}</h1>
+        <div className="feira-project-actions">
+          <StatusTag status={receipt.status} label={receipt.statusLabel} />
+          <span className="feira-project-tag" data-tone="neutral">{receipt.viewerRole === "RESPONSAVEL" ? "Responsável" : "Membro da equipa"}</span>
+        </div>
+      </div>
+      <div className="feira-project-detail-grid">
+        <section className="feira-project-section">
+          <h2>Sobre o projecto</h2>
+          <p className="feira-project-description">{receipt.description || "Sem descrição incluída na candidatura."}</p>
+          <dl className="feira-project-details">
+            <div><dt>Área</dt><dd>{receipt.area || "Não indicada"}</dd></div>
+            {receipt.course && <div><dt>Curso</dt><dd>{receipt.course}</dd></div>}
+            {receipt.stage && <div><dt>Estágio</dt><dd>{receipt.stage}</dd></div>}
+            {receipt.category && <div><dt>Categoria</dt><dd>{receipt.category}</dd></div>}
+            <div><dt>Submetido em</dt><dd>{formatDate(receipt.createdAt)}</dd></div>
+          </dl>
+        </section>
+        <section className="feira-project-section">
+          <div className="feira-project-team-head">
+            <h2><UsersRound size={19} aria-hidden="true" /> Equipa</h2>
+            {total > 0 && <span className="feira-project-tag" data-tone={confirmed === total ? "done" : "neutral"}>{confirmed}/{total} confirmados</span>}
+          </div>
+          {team.length ? (
+            <ul className="feira-project-team-view">
+              {team.map((member) => (
+                <li key={member.id}>
+                  <strong>{member.name}</strong>
+                  <span>{member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Externo" : "Pendente"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="feira-project-note">Sem membros adicionais.</p>}
+          {canManage && <ProjectInvites project={project} onExpired={onExpired} onTeamUpdated={onTeamUpdated} />}
+        </section>
+      </div>
+      <div className="feira-project-actions">
+        <Link className="feira-project-button" to={`/submissoes/${id}`}><FileText size={17} aria-hidden="true" /> Consultar recibo</Link>
+        {canManage && receipt.canEdit && (
+          <Link className="feira-project-button" to={`/submeter?editar=${id}`}>Editar candidatura <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export default function Inscricoes() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const { projectId } = useParams();
+  const [items, setItems] = useState<StudentOwnedSubmissionListItem[] | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const selected = projectId ? items?.find((item) => item.id === Number(projectId) && /^\d+$/.test(projectId)) : null;
+
+  function returnToLogin(path: string) {
+    setItems(null);
+    setToken(null);
+    redirectToStudentLogin(navigate, path, { replace: true });
+  }
+
+  useEffect(() => {
+    let active = true;
     setError(false);
+    setItems(null);
     api.submissions.mine().then((data) => {
       if (active) setItems(data);
     }).catch((err) => {
       if (!active) return;
       if (isAuthError(err)) {
         setToken(null);
-        redirectToStudentLogin(navigate, "/inscricoes", { replace: true });
+        redirectToStudentLogin(navigate, pathname + search, { replace: true });
       } else setError(true);
     });
-    return () => { active = false; document.title = previous; };
-  }, [navigate, retry]);
+    return () => { active = false; };
+  }, [navigate, pathname, search, attempt]);
 
+  useEffect(() => {
+    const previous = document.title;
+    document.title = selected ? `${selected.name} · Meus projectos` : "Meus projectos · UÓR Connect";
+    return () => { document.title = previous; };
+  }, [selected]);
+
+  function updateTeam(id: number, members: SubmissionTeamMember[], inviteUrl: string | null) {
+    const confirmed = members.filter((member) => member.confirmed).length;
+    setItems((data) => data?.map((item) => item.id === id && canManageProjectInvites(item) ? {
+      ...item,
+      teamMembers: members,
+      teamInviteUrl: inviteUrl,
+      teamTotalMembers: members.length,
+      teamConfirmedMembers: confirmed,
+      teamAllConfirmed: confirmed === members.length,
+    } : item) ?? null);
+  }
+
+  const backPath = projectId ? listPath : "/inscricao";
   return (
-    <section className="feira-list">
-      <Link to="/inscricao" className="feira-back"><ArrowLeft size={16} /> Inscrição na feira</Link>
-      <h1>Minhas inscrições</h1>
+    <section className="feira-projects">
+      <Link to={backPath} className="feira-back"><ArrowLeft size={16} aria-hidden="true" /> {projectId ? "Meus projectos" : "Inscrição na feira"}</Link>
+      {!projectId && (
+        <div className="feira-projects-title">
+          <div>
+            <span className="feira-project-eyebrow"><ClipboardList size={16} aria-hidden="true" /> Minha área</span>
+            <h1>Meus projectos</h1>
+            <p>Consulta as tuas candidaturas e acompanha a confirmação da equipa.</p>
+          </div>
+          <Link className="feira-project-button" to="/inscricao"><Plus size={17} aria-hidden="true" /> Nova inscrição</Link>
+        </div>
+      )}
       {error ? (
-        <div role="alert">Não foi possível consultar as inscrições. <button className="underline" onClick={() => setRetry((n) => n + 1)}>Tentar novamente</button></div>
+        <div className="feira-projects-empty" role="alert">
+          <h2>Não foi possível consultar os projectos</h2>
+          <button className="feira-project-button" onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</button>
+        </div>
       ) : items === null ? (
-        <p role="status">A consultar as inscrições…</p>
+        <p className="feira-projects-empty" role="status">A consultar os teus projectos…</p>
+      ) : projectId ? (
+        selected ? <ProjectDetail key={selected.id} id={selected.id} project={selected}
+          onTeamUpdated={(members, url) => updateTeam(selected.id, members, url)}
+          onExpired={() => returnToLogin(pathname + search)} />
+          : <div className="feira-projects-empty"><h1>Projecto indisponível</h1><p>Este projecto não aparece entre os teus projectos.</p></div>
       ) : items.length === 0 ? (
-        <p>Ainda não submeteste nenhuma candidatura. Quando o fizeres, o recibo e o estado da inscrição ficam aqui.</p>
+        <div className="feira-projects-empty">
+          <FolderOpen size={31} strokeWidth={1.5} aria-hidden="true" />
+          <h2>Ainda não tens projectos</h2>
+          <p>As candidaturas que submetes e os projectos em que confirmas presença aparecem aqui.</p>
+        </div>
       ) : (
-        <div className="feira-options">
-          {items.map((item) => (
-            <Link key={item.id} className="feira-option" to={item.receiptPath}>
-              <span><small>{item.typeLabel} · {item.referenceCode}</small><strong>{item.name}</strong><small>{item.statusLabel}</small></span>
-              <ArrowRight size={20} aria-hidden="true" />
-            </Link>
-          ))}
+        <div className="feira-project-cards">
+          {items.map((item) => {
+            const cfg = category[item.type] ?? fallbackCategory;
+            const Icon = cfg.icon;
+            return (
+              <article key={item.id} className="feira-project-card" data-feira-theme={cfg.palette}>
+                <div className="feira-project-card-head">
+                  <span className="feira-project-symbol"><Icon size={23} strokeWidth={1.75} aria-hidden="true" /></span>
+                  <StatusTag status={item.status} label={item.statusLabel} />
+                </div>
+                <span className="feira-project-eyebrow">{item.typeLabel} · {item.referenceCode}</span>
+                <h2>{item.name}</h2>
+                <p>{item.description || (item.viewerRole === "RESPONSAVEL" ? "Candidatura submetida por ti." : "Fazes parte desta equipa.")}</p>
+                <div className="feira-project-card-foot">
+                  <span>{item.viewerRole === "RESPONSAVEL" ? "Responsável" : "Membro da equipa"}</span>
+                  <Link className="feira-project-button" to={detailPath(item.id)}>
+                    Ver projecto <span className="sr-only">{item.name}</span> <ArrowUpRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

@@ -268,7 +268,10 @@ function IntroScreen({ memorial }: { memorial: Memorial }) {
           <Link to="/inscricao" className="m-enter m-enter-fair" style={up(0.97)}>
             <span>Inscrição<small>Nova feira</small></span><span aria-hidden="true"><IconArrowRight size={18} color="#fff" width={1.9} /></span>
           </Link>
-          <Link to={ADMIN_HREF} className="m-intro-admin" style={{ animation: "mUp .6s 1s both" }}><IconLock size={14} />Entrar na administração</Link>
+          <div className="m-intro-area-links" style={up(1)}>
+            <Link to="/minha-area" className="m-intro-admin"><IconGrid size={14} />Minha área</Link>
+            <Link to={ADMIN_HREF} className="m-intro-admin"><IconLock size={14} />Entrar na administração</Link>
+          </div>
         </div>
       </div>
     </section>

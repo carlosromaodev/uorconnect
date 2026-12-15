@@ -1,0 +1,93 @@
+.admin-feira-refresh {
+  --fair-accent: #a54533;
+  --fair-active-ink: #763325;
+  --fair-active-bg: #f8eae4;
+  --fair-active-stroke: #edd1c6;
+  --fair-accent-inverse: #fff9f5;
+  --fair-line: hsl(var(--border));
+  --fair-surface: hsl(var(--card));
+  --fair-bg: hsl(var(--background));
+  background: var(--fair-bg);
+}
+.dark .admin-feira-refresh, .admin-feira-refresh.dark {
+  --fair-accent: #e6a18c;
+  --fair-active-ink: #ffd2c3;
+  --fair-active-bg: #42302c;
+  --fair-active-stroke: #6c4a40;
+  --fair-accent-inverse: #241815;
+}
+.admin-feira-refresh::before { content: none; }
+.admin-feira-refresh .admin-shell__sidebar,
+.admin-feira-refresh .admin-shell__brand,
+.admin-feira-refresh .admin-topbar,
+.admin-feira-refresh .admin-user-card,
+.admin-feira-refresh .admin-loading-card {
+  background: var(--fair-surface);
+  border-color: var(--fair-line);
+  box-shadow: none;
+}
+.admin-feira-refresh .admin-mobile-sidebar-scrim { background: rgb(22 18 16 / .48); }
+.admin-feira-refresh .admin-brand-mark { width: 5.9rem; box-shadow: none; }
+.admin-feira-refresh .admin-shell__brand { gap: .5rem; }
+.admin-feira-refresh .admin-nav-group__label { color: hsl(var(--muted-foreground)); }
+.admin-feira-refresh .admin-nav-item {
+  min-height: 44px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.admin-feira-refresh .admin-nav-item:hover { transform: none; background: hsl(var(--muted)); border-color: var(--fair-line); }
+.admin-feira-refresh .admin-nav-icon {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  transform: none;
+}
+.admin-feira-refresh .admin-nav-item--active,
+.admin-feira-refresh .admin-nav-item--active:hover {
+  background: var(--fair-active-bg);
+  border-color: var(--fair-active-stroke);
+  box-shadow: inset 3px 0 var(--fair-accent);
+  color: var(--fair-active-ink);
+}
+.admin-feira-refresh .admin-nav-item--active::after { content: none; }
+.admin-feira-refresh .admin-nav-item--active .admin-nav-icon,
+.admin-feira-refresh .admin-nav-item--active:hover .admin-nav-icon {
+  background: var(--fair-accent);
+  color: var(--fair-accent-inverse);
+  transform: none;
+}
+.admin-feira-refresh .admin-refresh-header {
+  min-height: 4.75rem;
+  gap: .5rem;
+  padding-block: .65rem;
+  backdrop-filter: none;
+}
+.admin-feira-refresh .admin-refresh-header > :first-child { min-width: 0; gap: clamp(.4rem, 1vw, .75rem); }
+.admin-feira-refresh .admin-refresh-header > :first-child > div { min-width: 0; overflow-wrap: anywhere; }
+.admin-feira-refresh .admin-refresh-header h2 { line-height: 1.15; }
+.admin-feira-refresh .admin-refresh-header > :last-child { flex-shrink: 0; gap: .25rem; }
+.admin-feira-refresh .admin-refresh-header button,
+.admin-feira-refresh .admin-refresh-header a { min-height: 44px; min-width: 44px; }
+.admin-feira-refresh .admin-export-button { color: var(--fair-accent-inverse); background: var(--fair-accent); box-shadow: none; }
+.admin-feira-refresh .admin-export-button:hover { transform: none; box-shadow: none; filter: brightness(.94); }
+.admin-feira-refresh .admin-refresh-content { min-width: 0; scrollbar-gutter: stable; background: var(--fair-bg); }
+.admin-feira-refresh .admin-nav-item:focus-visible,
+.admin-feira-refresh .admin-nav-subitem:focus-visible,
+.admin-feira-refresh .admin-topbar :is(a,button):focus-visible {
+  outline: 2px solid var(--fair-accent);
+  outline-offset: -2px;
+}
+@media (max-width: 639px) {
+  .admin-feira-refresh .admin-refresh-header { padding-inline: .65rem; }
+  .admin-feira-refresh .admin-refresh-header h2 { font-size: 1rem; }
+  .admin-feira-refresh .admin-refresh-header > :first-child p { letter-spacing: .09em; }
+  .admin-feira-refresh .admin-refresh-content { padding: .875rem .75rem calc(1rem + env(safe-area-inset-bottom)); }
+  .admin-feira-refresh .admin-shell__nav { padding-inline: .75rem; }
+  .admin-feira-refresh .admin-nav-subitem { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-feira-refresh .admin-shell__sidebar,
+  .admin-feira-refresh .admin-nav-item,
+  .admin-feira-refresh .admin-nav-icon,
+  .admin-feira-refresh .admin-export-button { transition: none; }
+  .admin-feira-refresh .admin-nav-item:hover .admin-nav-icon,
+  .admin-feira-refresh .admin-export-button:hover { transform: none; }
+}

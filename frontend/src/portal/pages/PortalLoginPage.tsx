@@ -103,7 +103,8 @@ export function PortalLoginPage({
   referralLoading = false,
 }: PortalLoginPageProps) {
   const navigate = useNavigate();
-  const fairLogin = /^\/(?:inscricoes|inscricao|submeter|submissoes)(?:[/?]|$)/.test(redirectTo);
+  const projectsLogin = /^\/minha-area(?:[/?]|$)/.test(redirectTo);
+  const fairLogin = /^\/(?:inscricoes|inscricao|submeter|submissoes|minha-area)(?:[/?]|$)/.test(redirectTo);
   const [authMode, setAuthMode] = useState<AuthMode>("student");
   const [loginStage, setLoginStage] = useState<LoginStage>("idle");
   const [effectiveRedirect, setEffectiveRedirect] = useState(redirectTo);
@@ -234,7 +235,7 @@ export function PortalLoginPage({
           >
             <img src={fairLogin ? "/memorial/logo.svg" : "/uorconnect-logo-navbar.png"} alt="UOR Connect" className="h-16 w-auto max-w-[190px] object-contain" />
             <p className="max-w-sm text-sm font-semibold leading-6 text-slate-600">
-              {fairLogin ? "Inscrição na feira" : <>{UOR_EVENT_TITLE_PREFIX} {UOR_EVENT_TITLE_HIGHLIGHT}</>}
+              {projectsLogin ? "Minha área" : fairLogin ? "Inscrição na feira" : <>{UOR_EVENT_TITLE_PREFIX} {UOR_EVENT_TITLE_HIGHLIGHT}</>}
             </p>
           </motion.div>
 
@@ -311,7 +312,7 @@ export function PortalLoginPage({
                           setLoginStage("processing");
                           window.setTimeout(() => {
                             setLoginStage(
-                              !needsProfileCompletion &&
+                              !needsProfileCompletion && !projectsLogin &&
                                 shouldShowStudentDestinationChoice(nextRedirect)
                                 ? "choice"
                                 : "welcome",
@@ -361,8 +362,8 @@ export function PortalLoginPage({
             transition={{ delay: 0.5, duration: 0.4 }}
             className="mt-5 flex justify-center"
           >
-            <Link to={fairLogin ? "/inscricao" : "/"} className="text-xs font-medium text-slate-500 hover:text-slate-900 hover:underline">
-              {fairLogin ? "Voltar à inscrição" : "Voltar à página inicial"}
+            <Link to={projectsLogin ? "/minha-area" : fairLogin ? "/inscricao" : "/"} className="text-xs font-medium text-slate-500 hover:text-slate-900 hover:underline">
+              {projectsLogin ? "Voltar à Minha área" : fairLogin ? "Voltar à inscrição" : "Voltar à página inicial"}
             </Link>
           </motion.div>
         </section>

@@ -449,3 +449,8 @@ html:has(.memorial-shell[data-tone="dark"]), html:has(.memorial-shell[data-tone=
   .m-intro-copy { padding-top: 26px; gap: 13px; }
   .m-intro-copy .m-enter-fair { margin-top: -3px; }
 }
+
+/* Student workspace and administration stay separate. */
+.m-intro-area-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 18px; }
+.m-intro-area-links .m-intro-admin { font-size:12px; }
+.m-intro-area-links a:focus-visible { outline:2px solid var(--peach); outline-offset:2px; }

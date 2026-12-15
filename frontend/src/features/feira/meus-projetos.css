@@ -1,0 +1,61 @@
+.feira-projects { width: var(--width); max-width: 1000px; margin: 22px auto 0; padding-bottom: max(55px,env(safe-area-inset-bottom)); }
+.feira-projects > .feira-back { margin-bottom: 12px; }
+.feira-projects-title, .feira-project-card-head, .feira-project-card-foot, .feira-project-team-head, .feira-project-invite-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.feira-projects-title { align-items:flex-end; padding: 6px 0 27px; }
+.feira-projects-title h1, .feira-project-hero h1 { margin:6px 0 9px; font-weight:450; font-size:clamp(32px,6vw,54px); letter-spacing:-.05em; line-height:1.05; overflow-wrap:anywhere; }
+.feira-projects-title p, .feira-projects-empty p, .feira-project-note { margin:0; color:#5d6570; font-size:14px; line-height:1.6; }
+.feira-project-eyebrow { display:flex; align-items:center; gap:7px; color:var(--fair-theme-ink,#9a4f2f); font-size:11px; text-transform:uppercase; letter-spacing:.13em; font-weight:550; }
+.feira-project-cards, .feira-project-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.feira-project-card, .feira-project-section, .feira-projects-empty { min-width:0; border:1px solid #e3ded6; border-radius:22px; background:#fff; padding:clamp(16px,3vw,25px); }
+.feira-project-card { display:flex; flex-direction:column; gap:8px; background:linear-gradient(146deg,var(--fair-theme-wash,#fbede4),#fff 55%); }
+.feira-project-symbol { display:grid; place-items:center; flex:none; width:47px; height:47px; border-radius:14px; background:var(--fair-theme-wash,#fbede4); color:var(--fair-theme-ink,#803c26); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fair-theme-line,#c57953) 23%,transparent); }
+.feira-project-card h2, .feira-projects-empty h2 { margin:0; font-size:21px; font-weight:520; line-height:1.2; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.feira-project-card p { margin:0 0 6px; color:#5d6570; font-size:13px; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.feira-project-card-foot { border-top:1px solid #eae5dd; padding-top:11px; margin-top:auto; }
+.feira-project-card-foot > span { color:#5d6570; font-size:12px; }
+.feira-project-tag { display:inline-flex; align-items:center; gap:5px; width:fit-content; border-radius:999px; padding:5px 9px; background:#f4eee5; color:#6e5141; max-width:100%; font-size:11px; font-weight:550; line-height:1.4; }
+.feira-project-tag[data-tone="done"] { background:#e2efe6; color:#2b6247; }
+.feira-project-tag[data-tone="rejected"] { background:#f9e7e5; color:#9f302b; }
+.feira-project-button { min-height:44px; width:fit-content; display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:7px; color:#412b20; border:1px solid #e3d4c4; background:#fcf8f2; border-radius:13px; font-size:13px; padding:8px clamp(10px,2vw,14px); text-align:center; font-weight:500; text-decoration:none; }
+.feira-project-button:not(:disabled):hover { background:#f7eadc; border-color:#b58260; }
+.feira-project-button:disabled { opacity:.55; cursor:not-allowed; }
+.feira-project-button:focus-visible, .feira-project-dialog :is(button,input):focus-visible { outline:2px solid #994927; outline-offset:2px; }
+.feira-projects-empty { display:grid; align-content:start; justify-items:start; padding-block:clamp(23px,5vw,44px); gap:12px; }
+.feira-projects-empty > svg { color:#9a4f2f; }
+.feira-project-detail { display:grid; gap:15px; }
+.feira-project-hero { border:1px solid #e3ded6; border-radius:26px; background:radial-gradient(ellipse at 89% 5%,var(--fair-theme-glow,#f1c2a5),transparent 66%),linear-gradient(148deg,#fff,var(--fair-theme-wash,#fbede4)); padding:clamp(20px,5vw,43px); display:grid; gap:9px; }
+.feira-project-hero .feira-project-symbol { background:#fff9; }
+.feira-project-hero h1 { max-width:21ch; }
+.feira-project-section h2 { display:flex; align-items:center; gap:8px; color:#14171c; font-size:20px; font-weight:500; margin:0 0 12px; }
+.feira-project-team-head h2 { margin:0; }
+.feira-project-description { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.7; color:#5d6570; }
+.feira-project-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:17px; }
+.feira-project-details > div { min-width:0; padding:10px 11px; background:#f7f4ef; border-radius:12px; }
+.feira-project-details dt { color:#5d6570; font-size:11px; }
+.feira-project-details dd { margin:3px 0 0; font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.feira-project-team-view { display:grid; gap:0; margin:10px 0 13px; padding:0; list-style:none; max-height:310px; overflow:auto; }
+.feira-project-team-view li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid #eee8df; overflow-wrap:anywhere; }
+.feira-project-team-view strong { min-width:0; font-size:13px; font-weight:500; }
+.feira-project-team-view li span { flex:none; color:#5d6570; font-size:11px; }
+.feira-project-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.feira-project-overlay { position:fixed; inset:0; z-index:70; background:#14171c99; }
+.feira-project-dialog { font:400 14px/1.55 Lexend,system-ui,sans-serif; box-shadow:0 21px 65px #14171c47; background:#f7f4ef; color:#14171c; position:fixed; z-index:71; width:min(calc(100vw - 24px),636px); max-height:min(calc(100dvh - 28px),740px); left:50%; top:50%; transform:translate(-50%,-50%); border:1px solid #e3ded6; border-radius:24px; overflow:hidden; display:flex; flex-direction:column; }
+.feira-project-dialog-head { position:relative; flex:none; padding:clamp(16px,3vw,24px); padding-right:57px; border-bottom:1px solid #e3ded6; }
+.feira-project-dialog-head h2 { font:500 clamp(20px,6vw,27px)/1.15 Lexend,system-ui,sans-serif; letter-spacing:-.025em; margin:7px 0; }
+.feira-project-dialog-head p { color:#5d6570; margin:0; font-size:13px; overflow-wrap:anywhere; }
+.feira-project-close { display:grid; place-items:center; border-radius:13px; background:#e9e3db; width:44px; height:44px; position:absolute; top:11px; right:11px; }
+.feira-project-dialog-body { min-height:0; overflow:auto; overscroll-behavior:contain; display:grid; gap:12px; padding:clamp(11px,3vw,22px); }
+.feira-project-invite-list { margin:0; padding:0; list-style:none; display:grid; gap:9px; }
+.feira-project-invite,.feira-project-callout { margin:0; padding:12px; background:#fff; border:1px solid #e3ded6; border-radius:15px; }
+.feira-project-invite-top strong { min-width:0; overflow-wrap:anywhere; font-weight:550; }
+.feira-project-number { display:grid; gap:6px; margin:11px 0 6px; align-items:end; grid-template-columns:minmax(0,1fr) auto; }
+.feira-project-number label { grid-column:1/-1; font-size:12px; font-weight:500; overflow-wrap:anywhere; }
+.feira-project-number input, .feira-project-manual input { min-width:0; width:100%; height:44px; padding:8px 9px; border:1px solid #d7cbbe; border-radius:11px; background:#fcfaf7; color:#14171c; font-size:16px; }
+.feira-project-note { margin:6px 0; font-size:12px; }
+.feira-project-note[role="alert"] { color:#9f302b; }
+.feira-project-manual { display:grid; gap:5px; margin-top:7px; color:#5d6570; font-size:12px; overflow-wrap:anywhere; }
+@media(max-width:678px) {
+  .feira-project-cards, .feira-project-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .feira-projects-title { align-items:flex-start; }
+}
+@media(max-height:500px) { .feira-project-dialog { max-height:calc(100dvh - 12px); } }

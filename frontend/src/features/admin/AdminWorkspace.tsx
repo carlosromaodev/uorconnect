@@ -10,7 +10,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import "./admin-workspace-refresh.css";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
@@ -1499,6 +1500,7 @@ const Admin = ({
     useState<SubmissionAdminSubpage>("overview");
   const [showLeftGradient, setShowLeftGradient] = useState(false);
   const [showRightGradient, setShowRightGradient] = useState(true);
+  const reduceWorkspaceMotion = useReducedMotion();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const tabsScrollRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
@@ -5836,7 +5838,7 @@ const Admin = ({
   );
 
   return (
-    <div className="admin-workspace admin-shell relative h-[100svh] min-h-[100svh] overflow-hidden bg-background text-foreground lg:h-dvh lg:min-h-dvh">
+    <div className="admin-workspace admin-shell admin-feira-refresh relative h-[100svh] min-h-[100svh] overflow-hidden bg-background text-foreground lg:h-dvh lg:min-h-dvh">
       <AlertDialog
         open={studentPendingRemoval !== null}
         onOpenChange={(open) => {
@@ -6174,9 +6176,10 @@ const Admin = ({
           <motion.button
             type="button"
             aria-label="Fechar fundo do menu administrativo"
-            initial={{ opacity: 0 }}
+            initial={reduceWorkspaceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={reduceWorkspaceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceWorkspaceMotion ? 0 : 0.16 }}
             className="admin-mobile-sidebar-scrim fixed inset-0 z-[90] lg:hidden"
             onClick={() => setSidebarOpen(false)}
           />
@@ -6221,7 +6224,7 @@ const Admin = ({
           </div>
 
           {/* Navigation */}
-          <nav className="admin-shell__nav min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 py-5">
+          <nav aria-label="Módulos administrativos" className="admin-shell__nav min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 py-5">
             {tabGroups.map((group) => {
               const groupTabs = visibleTabs.filter((t) =>
                 group.ids.includes(t.id),
@@ -6252,7 +6255,8 @@ const Admin = ({
 		                              }
 		                              setSidebarOpen(false);
 		                            }}
-	                            className={`admin-nav-item group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+	                            aria-current={isActive ? "page" : undefined}
+                            className={`admin-nav-item group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
 	                              isActive
 	                                ? "admin-nav-item--active bg-muted font-semibold text-foreground"
 	                                : "font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -6379,11 +6383,12 @@ const Admin = ({
         {/* ═══════ Main panel ═══════ */}
         <div className="admin-main-panel flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           {/* Top bar */}
-          <header className="admin-topbar flex min-h-20 shrink-0 items-center justify-between border-b border-border bg-card px-4 sm:px-6 lg:px-8">
+          <header className="admin-topbar admin-refresh-header flex min-h-20 shrink-0 items-center justify-between border-b border-border bg-card px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Abrir menu administrativo"
+                aria-expanded={sidebarOpen}
                 className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted lg:hidden"
               >
                 <Menu className="h-5 w-5" />
@@ -6412,13 +6417,14 @@ const Admin = ({
                 size="sm"
                 className="h-9 gap-1.5 rounded-lg text-xs"
               >
-                <Link to="/">
-                  <ExternalLink className="h-3 w-3" />
+                <Link to="/" aria-label="Voltar ao portal">
+                  <ExternalLink aria-hidden="true" className="h-3 w-3" />
                   <span className="hidden sm:inline">Portal</span>
                 </Link>
               </Button>
               <Button
                 size="sm"
+                aria-label="Exportar relatório PDF"
                 className="admin-export-button h-10 gap-1.5 rounded-lg text-xs"
                 onClick={() => void handleExportOverviewReport()}
                 disabled={exportingReport}
@@ -6434,7 +6440,7 @@ const Admin = ({
           </header>
 
           {/* Scrollable content */}
-          <div className="admin-content min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-6 sm:px-6 lg:px-8">
+          <div className="admin-refresh-content admin-content min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-6 sm:px-6 lg:px-8">
             {loading ? (
               <div className="admin-loading-card flex items-center gap-3 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground shadow-sm">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />A
@@ -6444,10 +6450,10 @@ const Admin = ({
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeTab}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={reduceWorkspaceMotion ? false : { opacity: 0, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.15 }}
+                  exit={reduceWorkspaceMotion ? undefined : { opacity: 0 }}
+                  transition={{ duration: reduceWorkspaceMotion ? 0 : 0.18, ease: "easeOut" }}
                   className="space-y-6"
                 >
                   {activeTab === "overview" && (
