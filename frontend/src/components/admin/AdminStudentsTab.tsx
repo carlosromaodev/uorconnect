@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useId } from "react";
 import {
   Award,
   BookOpen,
@@ -170,13 +170,13 @@ function StatBadge({
   color: string;
 }) {
   return (
-    <div
+    <span
       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium ${color}`}
       title={label}
     >
       <Icon className="h-3 w-3 shrink-0" />
-      <span>{value}</span>
-    </div>
+      <span className="sr-only">{label}: </span><span>{value}</span>
+    </span>
   );
 }
 
@@ -195,6 +195,7 @@ function StudentCard({
   onToggle: () => void;
   onRemove: (student: StudentWithStats) => void;
 }) {
+  const detailsId = useId();
   const interactions = totalInteractions(student);
   const hasEmail = !!student.email;
   const hasPhone = !!student.phone;
@@ -234,83 +235,86 @@ function StudentCard({
       }`}
     >
       {/* Main row - always visible */}
-      <div
-        className="flex cursor-pointer flex-col gap-3 p-4 sm:flex-row sm:items-center"
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        className="flex w-full min-w-0 cursor-pointer flex-wrap items-center gap-3 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:p-4"
         onClick={onToggle}
       >
         {/* Avatar / number */}
-        <div className="flex items-center gap-3 sm:min-w-0 sm:flex-1">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-xs font-bold text-muted-foreground shadow-sm">
+        <span className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-xs font-bold text-muted-foreground shadow-sm">
             {hasProfilePhoto ? (
               <img src={student.avatarUrl ?? ""} alt={student.name || student.studentNumber} className="h-full w-full object-cover" />
             ) : (
               initials
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <p className="truncate text-sm font-semibold">
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="w-full min-w-0 break-words text-sm font-semibold">
                 {student.name || `Estudante ${student.studentNumber}`}
-              </p>
+              </span>
               {isIncomplete && (
-                <Badge
-                  variant="outline"
-                  className="shrink-0 border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400"
+                <span
+                  
+                  className="inline-flex items-center rounded-full border px-2 py-0.5 shrink-0 border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400"
                 >
                   <UserX className="mr-0.5 h-2.5 w-2.5" />
                   Incompleto
-                </Badge>
+                </span>
               )}
               {isProfileComplete && (
-                <Badge
-                  variant="outline"
-                  className="shrink-0 border-sky-500/30 bg-sky-500/10 text-[10px] text-sky-600 dark:text-sky-400"
+                <span
+                  
+                  className="inline-flex items-center rounded-full border px-2 py-0.5 shrink-0 border-sky-500/30 bg-sky-500/10 text-[10px] text-sky-600 dark:text-sky-400"
                 >
                   <UserCheck className="mr-0.5 h-2.5 w-2.5" />
                   Perfil completo
-                </Badge>
+                </span>
               )}
               {isSynced && (
-                <Badge
-                  variant="outline"
-                  className="shrink-0 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400"
+                <span
+                  
+                  className="inline-flex items-center rounded-full border px-2 py-0.5 shrink-0 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400"
                 >
                   <RefreshCw className="mr-0.5 h-2.5 w-2.5" />
                   Sincronizado
-                </Badge>
+                </span>
               )}
-              <Badge
-                variant="outline"
+              <span
+                
                 className={
                   isOfficialAccess
-                    ? "shrink-0 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400"
-                    : "shrink-0 border-slate-500/30 bg-slate-500/10 text-[10px] text-slate-600 dark:text-slate-300"
+                    ? "inline-flex items-center rounded-full border px-2 py-0.5 shrink-0 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400"
+                    : "inline-flex items-center rounded-full border px-2 py-0.5 shrink-0 border-slate-500/30 bg-slate-500/10 text-[10px] text-slate-600 dark:text-slate-300"
                 }
               >
                 {isOfficialAccess ? "Oficial" : "Temporário"}
-              </Badge>
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+              </span>
+            </span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
               <span className="flex items-center gap-1 font-mono">
                 <Hash className="h-3 w-3" />
                 {student.studentNumber}
               </span>
               {student.course && (
-                <span className="flex items-center gap-1 truncate">
+                <span className="flex min-w-0 items-start gap-1">
                   <GraduationCap className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{student.course}</span>
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{student.course}</span>
                 </span>
               )}
               <span className="flex items-center gap-1 truncate">
                 <MapPin className="h-3 w-3 shrink-0" />
                 <span className="truncate">{institutionLabel}</span>
               </span>
-            </div>
-          </div>
-        </div>
+            </span>
+          </span>
+        </span>
 
         {/* Interaction stats - compact */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <span className="order-last flex basis-full flex-wrap items-center gap-1.5 lg:order-none lg:basis-auto">
           <StatBadge
             icon={ThumbsUp}
             label="Likes"
@@ -335,30 +339,31 @@ function StudentCard({
             value={student._count?.certificates ?? 0}
             color="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
           />
-          <Badge className="border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary">
+          <span className="inline-flex items-center rounded-full border px-2 py-0.5 border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary">
             {interactions} total
-          </Badge>
-        </div>
+          </span>
+        </span>
 
         {/* Expand indicator */}
-        <div className="hidden sm:block">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40" aria-hidden="true">
           {expanded ? (
             <ChevronUp className="h-4 w-4 text-muted-foreground" />
           ) : (
             <ChevronDown className="h-4 w-4 text-muted-foreground" />
           )}
-        </div>
-      </div>
+        </span>
+      </button>
 
       {/* Expanded detail panel */}
+      <div id={detailsId} hidden={!expanded}>
       {expanded && (
-        <div className="border-t border-border/50 bg-muted/20">
-          <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 border-t border-border/50 bg-muted/20 [overflow-wrap:anywhere]">
+          <div className="grid gap-4 p-3 sm:grid-cols-2 sm:p-4 2xl:grid-cols-3">
             {/* Contact info */}
             <div className="space-y-2">
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <User className="h-3.5 w-3.5" />
-                Perfil público
+                Perfil e contactos
               </p>
               <div className="space-y-1.5 text-sm">
                 <div className="flex items-center gap-2">
@@ -370,13 +375,13 @@ function StudentCard({
                 <div className="flex items-center gap-2">
                   <Mail className={`h-3.5 w-3.5 ${hasEmail ? "text-emerald-500" : "text-muted-foreground/40"}`} />
                   <span className={hasEmail ? "" : "text-muted-foreground"}>
-                    {student.email || "Sem email"}
+                    {student.email && /^[A-Za-z0-9.!_+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(student.email) ? <a className="underline underline-offset-2" href={`mailto:${student.email}`}>{student.email}</a> : student.email || "Sem email"}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Phone className={`h-3.5 w-3.5 ${hasPhone ? "text-emerald-500" : "text-muted-foreground/40"}`} />
                   <span className={hasPhone ? "" : "text-muted-foreground"}>
-                    {student.phone || "Sem telefone"}
+                    {student.phone && /^\+?[\d ()-]{7,24}$/.test(student.phone) ? <a className="underline underline-offset-2" href={`tel:${student.phone.replace(/[^\d+]/g, "")}`}>{student.phone}</a> : student.phone || "Sem telefone"}
                   </span>
                 </div>
                 {student.bio && (
@@ -577,13 +582,27 @@ function StudentCard({
                 </div>
               </div>
 
+              {activity.courses.length > 0 && (
+                <details className="mt-3 rounded-lg border border-border/50 bg-background/70 p-3">
+                  <summary className="cursor-pointer py-1 text-sm font-semibold">Ver cursos e formações</summary>
+                  <ul className="mt-2 divide-y divide-border/40">
+                    {activity.courses.map((course) => (
+                      <li key={course.id} className="py-2 text-sm">
+                        <span className="font-medium">{course.name}</span>
+                        <span className="block text-xs text-muted-foreground">{formatDate(course.createdAt)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
               {(activity.projects.length > 0 || activity.businesses.length > 0 || activity.products.length > 0) && (
                 <div className="mt-3 grid gap-2 lg:grid-cols-2">
-                  {[...activity.projects, ...activity.businesses, ...activity.products].slice(0, 4).map((project) => (
+                  {[...activity.projects, ...activity.businesses, ...activity.products].map((project) => (
                     <div key={`${project.role}-${project.id}`} className="rounded-lg border border-border/50 bg-background/70 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{project.name}</p>
+                          <p className="break-words text-sm font-semibold">{project.name}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             {project.type} · {project.role === "RESPONSAVEL" ? "Responsável" : "Membro"}
                           </p>
@@ -603,11 +622,11 @@ function StudentCard({
                 </p>
                 {activity.recentEvents.length > 0 ? (
                   <div className="space-y-2">
-                    {activity.recentEvents.slice(0, 6).map((event) => (
+                    {activity.recentEvents.map((event) => (
                       <div key={event.id} className="flex flex-col gap-1 rounded-lg border border-border/50 bg-background/70 p-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{event.title}</p>
-                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                          <p className="break-words text-sm font-medium">{event.title}</p>
+                          <p className="text-xs text-muted-foreground">
                             {event.description || event.type}
                           </p>
                         </div>
@@ -649,7 +668,7 @@ function StudentCard({
                 </span>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ContextualSmsAction
                 title="Enviar comunicação ao estudante"
                 recipient={{
@@ -675,6 +694,7 @@ function StudentCard({
           </div>
         </div>
       )}
+      </div>
     </Card>
   );
 }
@@ -774,9 +794,9 @@ export default function AdminStudentsTab({
       {/* ============================================================ */}
       {/*  STATS HEADER                                                 */}
       {/* ============================================================ */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 2xl:grid-cols-8 [&_svg]:shrink-0 [&_.text-2xl]:tabular-nums">
         <Card className="border-border/50 bg-gradient-to-br from-emerald-500/5 to-emerald-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <Users className="h-5 w-5" />
             </div>
@@ -788,7 +808,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-green-500/5 to-green-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/15 text-green-600 dark:text-green-400">
               <UserCheck className="h-5 w-5" />
             </div>
@@ -800,7 +820,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-slate-500/5 to-slate-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-500/15 text-slate-600 dark:text-slate-300">
               <UserX className="h-5 w-5" />
             </div>
@@ -812,7 +832,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-indigo-500/5 to-indigo-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
               <Building2 className="h-5 w-5" />
             </div>
@@ -824,7 +844,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-teal-500/5 to-teal-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400">
               <RefreshCw className="h-5 w-5" />
             </div>
@@ -836,7 +856,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-amber-500/5 to-amber-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
               <UserCheck className="h-5 w-5" />
             </div>
@@ -848,7 +868,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-blue-500/5 to-blue-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400">
               <Mail className="h-5 w-5" />
             </div>
@@ -860,7 +880,7 @@ export default function AdminStudentsTab({
         </Card>
 
         <Card className="border-border/50 bg-gradient-to-br from-purple-500/5 to-purple-600/10">
-          <CardContent className="flex items-center gap-3 p-4">
+          <CardContent className="flex min-w-0 flex-wrap items-center gap-2 p-3 sm:gap-3" >
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400">
               <Phone className="h-5 w-5" />
             </div>
@@ -882,7 +902,7 @@ export default function AdminStudentsTab({
             <Filter className="h-3.5 w-3.5" />
             Filtros e ordenação
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.45fr_1fr_1fr_1fr_1fr_0.7fr_auto]">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&_select]:w-full [&_select]:min-w-0 [&_select]:max-w-full">
             {/* Search */}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -1034,7 +1054,7 @@ export default function AdminStudentsTab({
         </span>
         {!loadingStudentsList && studentsTotal > 0 && (
           <span className="hidden text-xs text-muted-foreground/60 sm:block">
-            Clique num estudante para expandir os detalhes
+            Seleciona um estudante para consultar os detalhes
           </span>
         )}
       </div>
@@ -1128,7 +1148,8 @@ export default function AdminStudentsTab({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 w-8 p-0"
+                aria-label="Página anterior"
+                className="h-11 w-11 p-0"
                 onClick={() =>
                   onStudentPageChange((current) => Math.max(1, current - 1))
                 }
@@ -1159,6 +1180,7 @@ export default function AdminStudentsTab({
                 {pageNumbers.map((p) => (
                   <Button
                     key={p}
+                    aria-current={p === studentPage ? "page" : undefined}
                     size="sm"
                     variant={p === studentPage ? "default" : "outline"}
                     className={`h-8 w-8 p-0 text-xs ${
@@ -1196,7 +1218,8 @@ export default function AdminStudentsTab({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 w-8 p-0"
+                aria-label="Página seguinte"
+                className="h-11 w-11 p-0"
                 onClick={() =>
                   onStudentPageChange((current) =>
                     Math.min(studentsTotalPages, current + 1)

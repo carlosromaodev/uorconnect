@@ -59,3 +59,22 @@
   .feira-projects-title { align-items:flex-start; }
 }
 @media(max-height:500px) { .feira-project-dialog { max-height:calc(100dvh - 12px); } }
+
+/* Student workspace: clear controls without hiding project and receipt actions. */
+.feira-project-directory { display:grid; min-width:0; gap:11px; }
+.feira-project-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(165px,.34fr); gap:9px; }
+.feira-project-filters label { display:grid; min-width:0; gap:4px; font-size:12px; font-weight:550; }
+.feira-filter-search > span:last-child { display:flex; align-items:center; min-width:0; padding-inline:10px 0; background:#fff; border:1px solid #e3ded6; border-radius:13px; gap:5px; color:#81533c; }
+.feira-project-filters input,.feira-project-filters select { min-width:0; width:100%; min-height:44px; padding:6px 9px; border-radius:12px; font-size:16px; background:#fff; color:#14171c; }
+.feira-project-filters input { border:0; }
+.feira-project-filters select { border:1px solid #e3ded6; }
+.feira-project-directory-count { font-size:12px; color:#5d6570; }
+.feira-project-card-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.feira-project-receipt { display:inline-flex; align-items:center; gap:5px; min-height:44px; padding-inline:7px; font-size:13px; color:#783e25; }
+.feira-project-receipt:hover { text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:480px) {
+  .feira-project-filters { grid-template-columns:minmax(0,1fr); }
+  .feira-projects-title { padding-bottom:17px; gap:14px; }
+  .feira-project-card-actions { width:100%; justify-content:space-between; }
+  .feira-project-academic { width:100%; }
+}

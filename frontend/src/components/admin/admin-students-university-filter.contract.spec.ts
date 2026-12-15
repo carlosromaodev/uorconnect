@@ -20,7 +20,7 @@ describe("AdminStudentsTab university and access type filters", () => {
     expect(tab).toContain("Temporários");
     expect(tab).toContain("Universidade:");
     expect(tab).toContain("Acesso:");
-    expect(tab).toContain("universidades nesta página");
+    expect(tab).toContain("universidades no resultado");
     expect(tab).toContain("accessType === \"OFFICIAL\"");
 
     expect(workspace).toContain("studentUniversityFilter");

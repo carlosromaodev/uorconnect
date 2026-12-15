@@ -1,0 +1,42 @@
+.uor-student-content { min-width:0; overflow-wrap:anywhere; }
+.uor-student-content [id^="dataset-"] { scroll-margin-top:7rem; }
+.uor-student-content :is(h1,h2,h3) { color:#171513; overflow-wrap:anywhere; }
+.uor-student-content [class~="bg-[#050505]"] h2 { color:#fff; }
+.uor-student-jump { display:flex; flex-wrap:wrap; gap:7px; padding:10px; border:1px solid #e7e1da; border-radius:18px; background:#fff; }
+.uor-student-jump a,.uor-student-action { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:7px 12px; border-radius:12px; background:#fff0e6; color:#873409; font-weight:650; font-size:13px; text-align:center; }
+.uor-student-action:hover,.uor-student-jump a:hover { background:#fbe1cf; }
+.uor-student-action:disabled { opacity:.7; }
+.uor-student-records { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.uor-student-record,.uor-student-record-empty,.uor-student-more-records { min-width:0; padding:clamp(14px,3vw,22px); border:1px solid #e7e1da; border-radius:19px; background:#fff; display:grid; align-content:start; gap:10px; }
+.uor-student-record-empty { color:#615950; display:flex; align-items:center; flex-wrap:wrap; }
+.uor-student-record h3 { font-size:16px; font-weight:700; margin:0; }
+.uor-student-record dl { min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:9px; }
+.uor-student-record dl div { min-width:0; padding:7px 9px; border-radius:9px; background:#faf7f3; }
+.uor-student-record dt { color:#6f6258; font-size:11px; }
+.uor-student-record dd { margin-top:3px; font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+.uor-student-record summary { cursor:pointer; min-height:44px; display:flex; align-items:center; gap:8px; width:fit-content; color:#873409; font-weight:650; font-size:13px; list-style:none; }
+.uor-student-record summary::-webkit-details-marker { display:none; }
+.uor-student-record details[open] summary svg { transform:rotate(180deg); }
+.uor-student-record .uor-student-action,.uor-student-more-records button { justify-self:start; }
+.uor-student-more-records p { font-size:13px; color:#615950; }
+.uor-student-workspace-link { display:flex; align-items:center; min-height:44px; gap:7px; color:#873409; font-weight:650; font-size:13px; margin-bottom:8px; }
+.uor-student-mobile-nav { position:fixed; inset-inline:10px; bottom:max(8px,env(safe-area-inset-bottom)); z-index:50; border-radius:22px; background:#171513; border:1px solid #443932; padding:5px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; box-shadow:0 12px 34px #2c180c33; }
+.uor-student-mobile-link { min-width:0; min-height:52px; padding:4px 2px; border-radius:16px; display:grid; justify-items:center; align-content:center; gap:3px; text-align:center; color:#eee4dc; font:700 clamp(10px,3.1vw,13px)/1.15 "DM Sans",system-ui,sans-serif; }
+.uor-student-mobile-link[aria-current="page"],.uor-student-mobile-link[data-state="open"],.uor-student-mobile-link[data-current="true"] { background:#ffae83; color:#1b0f07; }
+.uor-student-mobile-menu { font:550 14px/1.4 "DM Sans",system-ui,sans-serif; z-index:75; border:1px solid #e7e1da; border-radius:18px; width:min(18rem,calc(100vw - 24px)); max-height:var(--radix-popover-content-available-height); overflow:auto; background:#fff; padding:9px; }
+.uor-student-menu-title { color:#6f6258; font-size:12px; padding:4px 8px 7px; }
+.uor-student-menu-item { display:flex; align-items:center; text-align:left; gap:8px; min-height:44px; width:100%; padding:7px 8px; border-radius:10px; }
+.uor-student-menu-item:hover,.uor-student-menu-item[aria-current="page"] { background:#fff0e6; color:#873409; }
+.uor-student-sign-out { color:#9b2c21; border-top:1px solid #e7e1da; margin-top:4px; }
+.uor-student-content :is(a,button,summary):focus-visible,.uor-student-mobile-link:focus-visible,.uor-student-menu-item:focus-visible { outline:2px solid #ba4c11; outline-offset:2px; }
+@media (max-width:1023px) { .uor-student-content { padding-bottom:calc(5.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width:430px) {
+  .uor-student-content > div > header h1 { font-size:clamp(26px,8vw,34px); }
+  .uor-student-jump { padding:6px; gap:5px; }
+  .uor-student-jump a { justify-content:start; font-size:12px; }
+  .uor-student-metric { padding:12px; }
+  .uor-student-metric strong { margin-top:13px; }
+  .uor-student-metric svg:last-child { flex-shrink:0; }
+}
+@media (min-width:1024px) { .uor-student-mobile-nav { display:none; } }
+@media (prefers-reduced-motion:reduce) { .uor-student-mobile-menu { animation:none !important; } }

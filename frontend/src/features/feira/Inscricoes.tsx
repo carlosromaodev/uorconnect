@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, ClipboardList, FileText, FolderOpen, Lightbulb, Package, Plus, Store, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ClipboardList, FileText, FolderOpen, GraduationCap, Lightbulb, Package, Search, Store, UsersRound } from "lucide-react";
 import { api, isAuthError, setToken, type StudentOwnedSubmissionListItem, type StudentSubmissionReceipt, type SubmissionTeamMember } from "@/lib/api";
 import { redirectToStudentLogin } from "@/lib/auth-routing";
 import ProjectInvites from "./ProjectInvites";
@@ -9,6 +9,13 @@ import "./meus-projetos.css";
 import "./feira-options-motion.css";
 
 const listPath = "/minha-area";
+const cleanSearch = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-AO").trim();
+const states = [
+  { id: "all", label: "Todos os estados" },
+  { id: "PENDING", label: "Em análise" },
+  { id: "APPROVED", label: "Aprovados" },
+  { id: "REJECTED", label: "Recusados" },
+] as const;
 const detailPath = (id: number) => `${listPath}/projetos/${id}`;
 const category = {
   PROJECT: { icon: Lightbulb, palette: "projeto" },
@@ -128,6 +135,13 @@ export default function Inscricoes() {
   const { pathname, search } = useLocation();
   const { projectId } = useParams();
   const [items, setItems] = useState<StudentOwnedSubmissionListItem[] | null>(null);
+  const [filter, setFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<(typeof states)[number]["id"]>("all");
+  const shown = useMemo(() => {
+    const query = cleanSearch(filter);
+    return items?.filter((item) => (statusFilter === "all" || item.status === statusFilter) &&
+      (!query || cleanSearch(`${item.name} ${item.referenceCode} ${item.typeLabel}`).includes(query))) ?? [];
+  }, [filter, items, statusFilter]);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const selected = projectId ? items?.find((item) => item.id === Number(projectId) && /^\d+$/.test(projectId)) : null;
@@ -183,7 +197,9 @@ export default function Inscricoes() {
             <h1>Meus projectos</h1>
             <p>Consulta as tuas candidaturas e acompanha a confirmação da equipa.</p>
           </div>
-          <Link className="feira-project-button" to="/inscricao"><Plus size={17} aria-hidden="true" /> Nova inscrição</Link>
+          <Link className="feira-project-button feira-project-academic" to="/estudante">
+            <GraduationCap size={18} aria-hidden="true" /> Área académica
+          </Link>
         </div>
       )}
       {error ? (
@@ -205,8 +221,31 @@ export default function Inscricoes() {
           <p>As candidaturas que submetes e os projectos em que confirmas presença aparecem aqui.</p>
         </div>
       ) : (
-        <div className="feira-project-cards">
-          {items.map((item) => {
+        <div className="feira-project-directory">
+          <div className="feira-project-filters">
+            <label className="feira-filter-search">
+              <span>Encontrar um projecto</span>
+              <span><Search size={18} aria-hidden="true" /><input type="search" value={filter}
+                onChange={(event) => setFilter(event.target.value)} placeholder="Nome ou referência" /></span>
+            </label>
+            <label className="feira-filter-status">
+              <span id="feira-project-filter-state">Estado</span>
+              <select aria-labelledby="feira-project-filter-state" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
+                {states.map((state) => <option key={state.id} value={state.id}>{state.label}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="feira-project-directory-count" role="status">
+            {shown.length} {shown.length === 1 ? "projecto" : "projectos"}{shown.length < items.length ? ` de ${items.length}` : ""}
+          </p>
+          {shown.length === 0 ? (
+            <div className="feira-projects-empty">
+              <h2>Nenhum projecto corresponde à pesquisa</h2>
+              <button type="button" className="feira-project-button" onClick={() => { setFilter(""); setStatusFilter("all"); }}>Limpar filtros</button>
+            </div>
+          ) : (
+          <div className="feira-project-cards">
+          {shown.map((item) => {
             const cfg = category[item.type] ?? fallbackCategory;
             const Icon = cfg.icon;
             return (
@@ -220,13 +259,20 @@ export default function Inscricoes() {
                 <p>{item.description || (item.viewerRole === "RESPONSAVEL" ? "Candidatura submetida por ti." : "Fazes parte desta equipa.")}</p>
                 <div className="feira-project-card-foot">
                   <span>{item.viewerRole === "RESPONSAVEL" ? "Responsável" : "Membro da equipa"}</span>
-                  <Link className="feira-project-button" to={detailPath(item.id)}>
-                    Ver projecto <span className="sr-only">{item.name}</span> <ArrowUpRight size={16} aria-hidden="true" />
-                  </Link>
+                  <div className="feira-project-card-actions">
+                    <Link className="feira-project-button" to={detailPath(item.id)}>
+                      Ver projecto <span className="sr-only">{item.name}</span> <ArrowUpRight size={16} aria-hidden="true" />
+                    </Link>
+                    <Link className="feira-project-receipt" to={`/submissoes/${item.id}`}>
+                      <FileText size={16} aria-hidden="true" /> Recibo <span className="sr-only">de {item.name}</span>
+                    </Link>
+                  </div>
                 </div>
               </article>
             );
           })}
+          </div>
+          )}
         </div>
       )}
     </section>

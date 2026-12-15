@@ -1,6 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   BookOpen,
@@ -8,6 +8,8 @@ import {
   ChevronRight,
   CircleUserRound,
   GraduationCap,
+  FolderOpen,
+  Menu,
   LayoutDashboard,
   LogOut,
   RefreshCw,
@@ -15,18 +17,21 @@ import {
   WalletCards,
   Wifi,
   WifiOff,
+  type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import StudentRecords from "./StudentRecords";
+import "./student-responsive.css";
 import {
   UorStudentApiError,
   type UorStudentDataBlock,
-  type UorStudentOfficialDataset,
   type UorStudentProvider,
   uorStudentApi,
 } from "./api";
 
-const navItems = [
+const navItems: ReadonlyArray<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
   { to: "/estudante", label: "Hoje", icon: LayoutDashboard, end: true },
   { to: "/estudante/academico", label: "Académico", icon: GraduationCap },
   { to: "/estudante/financas", label: "Finanças", icon: WalletCards },
@@ -34,10 +39,13 @@ const navItems = [
   { to: "/estudante/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/estudante/perfil", label: "Perfil", icon: CircleUserRound },
 ] as const;
+const mobilePrimary = navItems.filter(({ to }) => ["/estudante", "/estudante/academico", "/estudante/agenda"].some((item) => item === to));
+const mobileMore = navItems.filter(({ to }) => !mobilePrimary.some((item) => item.to === to));
 
 function formatDate(value: string | null) {
-  if (!value) return "Ainda não sincronizado";
-  return new Intl.DateTimeFormat("pt-AO", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Luanda" }).format(new Date(value));
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "Ainda não sincronizado";
+  return new Intl.DateTimeFormat("pt-AO", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Luanda" }).format(date);
 }
 
 function titleFromKey(value: string) {
@@ -150,8 +158,8 @@ function DashboardPage() {
     { label: "Exames", value: data.agenda.officialExams, icon: CalendarDays, to: "/estudante/agenda" },
   ];
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="O teu dia académico" title={`Olá, ${data.identity.displayName?.split(" ")[0] ?? "estudante"}.`} description={`${data.identity.course ?? "Curso por sincronizar"} · ${data.identity.academicPeriod ?? "Período por sincronizar"}`} />
+    <div className="uor-student-page space-y-7">
+      <PageHeader eyebrow="O teu dia académico" title={`Olá, ${data.identity.displayName?.trim().split(/\s+/)[0] ?? "estudante"}.`} description={`${data.identity.course ?? "Curso por sincronizar"} · ${data.identity.academicPeriod ?? "Período por sincronizar"}`} />
       {data.priorities.length ? (
         <section aria-labelledby="priorities-title">
           <h2 id="priorities-title" className="sr-only">Prioridades</h2>
@@ -170,11 +178,11 @@ function DashboardPage() {
           <h2 id="summary-title" className="text-xl font-extrabold text-[#171513]">Visão rápida</h2>
           <CoverageBadge block={data.academic.provenance} />
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="uor-student-metrics grid grid-cols-2 gap-3 lg:grid-cols-4">
           {metrics.map((metric) => {
             const Icon = metric.icon;
             return (
-              <NavLink key={metric.label} to={metric.to} className="group rounded-3xl border border-[#E7E1DA] bg-white p-4 shadow-[0_8px_28px_rgba(30,20,10,0.04)] transition hover:-translate-y-0.5 hover:border-[#FF5A00]/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A00]/25">
+              <NavLink key={metric.label} to={metric.to} className="uor-student-metric group min-w-0 rounded-3xl border border-[#E7E1DA] bg-white p-4 shadow-[0_8px_28px_rgba(30,20,10,0.04)] transition hover:-translate-y-0.5 hover:border-[#FF5A00]/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A00]/25">
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF0E6] text-[#D94D00]"><Icon className="h-5 w-5" /></span>
                 <strong className="mt-6 block text-3xl font-extrabold tracking-tight text-[#050505]">{metric.value ?? "—"}</strong>
                 <span className="mt-1 flex items-center justify-between text-sm font-bold text-[#6F6963]">{metric.label}<ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
@@ -195,28 +203,6 @@ function DashboardPage() {
           <div className="mt-4 grid gap-3">{data.providers.map((provider) => <ProviderPill key={provider.provider} provider={provider} />)}</div>
         </div>
       </section>
-    </div>
-  );
-}
-
-function DatasetCards({ dataset }: { dataset: UorStudentOfficialDataset }) {
-  if (!dataset.items.length) {
-    return <div className="rounded-3xl border border-dashed border-[#D8D0C8] bg-white/70 p-8 text-center text-sm text-[#6F6963]">Ainda não existem dados oficiais disponíveis neste contexto.</div>;
-  }
-  return (
-    <div className="grid gap-3">
-      {dataset.items.map((item) => (
-        <article key={item.id} className="rounded-2xl border border-[#E7E1DA] bg-white p-4">
-          <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
-            {Object.entries(item.attributes).slice(0, 8).map(([key, value]) => (
-              <div key={key} className="min-w-0">
-                <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#91877E]">{titleFromKey(key)}</dt>
-                <dd className="mt-1 break-words text-sm font-semibold text-[#292521]">{displayValue(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </article>
-      ))}
     </div>
   );
 }
@@ -245,18 +231,22 @@ function OfficialDatasetPage({ kind }: { kind: "finance" | "agenda" | "learning"
         { key: "courses", label: "Disciplinas no Moodle", path: "/learning/courses", source: "learning" },
         { key: "materials", label: "Materiais disponíveis", path: "/learning/materials", source: "learning" },
       ] satisfies DatasetEndpoint[] };
+  const readPage = (endpoint: DatasetEndpoint, cursor?: string) => endpoint.source === "learning"
+    ? uorStudentApi.learningItems(endpoint.path as "/learning/courses" | "/learning/materials", 25, cursor)
+    : uorStudentApi.dataset(endpoint.path, 25, cursor);
   const queries = useQueries({
     queries: config.endpoints.map((endpoint) => ({
       queryKey: ["uor-student", endpoint.key],
-      queryFn: () => endpoint.source === "learning"
-        ? uorStudentApi.learningItems(endpoint.path as "/learning/courses" | "/learning/materials")
-        : uorStudentApi.dataset(endpoint.path),
+      queryFn: () => readPage(endpoint),
       retry: false,
     })),
   });
   return (
     <div className="space-y-8">
       <PageHeader eyebrow={config.eyebrow} title={config.title} description={config.description} />
+      <nav aria-label={`Nesta página: ${config.title}`} className="uor-student-jump">
+        {config.endpoints.map(({ key, label }) => <a key={key} href={`#dataset-${key}`}>{label}</a>)}
+      </nav>
       <div className="space-y-7">
         {config.endpoints.map((endpoint, index) => {
           const query = queries[index];
@@ -271,7 +261,8 @@ function OfficialDatasetPage({ kind }: { kind: "finance" | "agenda" | "learning"
               ) : query.data ? (
                 <>
                   <p className="mb-3 text-xs text-[#746C65]">Fonte: {query.data.provenance.source === "moodle" ? "Moodle" : "Secretaria UOR"} · {formatDate(query.data.provenance.observedAt)}</p>
-                  <DatasetCards dataset={query.data} />
+                  <StudentRecords key={`${endpoint.key}:${query.data.snapshotVersion}:${query.dataUpdatedAt}`} dataset={query.data}
+                    next={(cursor) => readPage(endpoint, cursor)} />
                 </>
               ) : (
                 <ErrorPanel title={`${endpoint.label} indisponível`} message="A sincronização automática continuará no backend. O último dado válido aparecerá assim que estiver disponível." retry={() => void query.refetch()} />
@@ -309,7 +300,7 @@ function AcademicPage() {
           </div>
         </section>
       ) : averages.isError ? <ErrorPanel title="Médias indisponíveis" message="As notas oficiais continuam intactas; tenta novamente depois da sincronização." retry={() => void averages.refetch()} /> : <LoadingScreen />}
-      {enrollments.data ? <section><h2 className="mb-4 text-xl font-extrabold">Inscrições oficiais</h2><DatasetCards dataset={enrollments.data} /></section> : null}
+      {enrollments.data ? <section><h2 className="mb-4 text-xl font-extrabold">Inscrições oficiais</h2><StudentRecords key={enrollments.dataUpdatedAt} dataset={enrollments.data} next={(cursor) => uorStudentApi.dataset("/academic/enrollments", 25, cursor)} /></section> : null}
     </div>
   );
 }
@@ -340,6 +331,8 @@ function ProfilePage() {
 
 function UorStudentShell({ session }: { session: Awaited<ReturnType<typeof uorStudentApi.session>> }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [mobileMenu, setMobileMenu] = useState(false);
   const queryClient = useQueryClient();
   const logout = useMutation({
     mutationFn: async () => {
@@ -364,6 +357,7 @@ function UorStudentShell({ session }: { session: Awaited<ReturnType<typeof uorSt
           ))}
         </nav>
         <div className="mt-auto">
+          <Link to="/minha-area" className="uor-student-workspace-link"><FolderOpen size={18} aria-hidden="true" /> Meus projectos da feira</Link>
           <div className="rounded-2xl border border-[#E7E1DA] bg-white p-3 text-xs"><p className="font-extrabold text-[#292521]">Sessão protegida</p><p className="mt-1 text-[#817870]">{session.institutionCode} · ID opaco</p></div>
           <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-2xl px-3.5 text-sm font-bold text-[#6F6963] hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200 disabled:opacity-60"><LogOut className="h-5 w-5" />Terminar sessão</button>
         </div>
@@ -376,7 +370,7 @@ function UorStudentShell({ session }: { session: Awaited<ReturnType<typeof uorSt
             <div className="flex items-center gap-2">{session.providers.map((provider) => <span key={provider.provider} className={cn("h-2.5 w-2.5 rounded-full", provider.connected ? "bg-emerald-500" : "bg-amber-400")} title={`${provider.provider}: ${provider.status}`} />)}</div>
           </div>
         </header>
-        <main id="uor-student-content" className="relative mx-auto w-full max-w-7xl px-4 pb-28 pt-7 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10">
+        <main tabIndex={-1} id="uor-student-content" className="uor-student-content relative mx-auto w-full max-w-7xl px-4 pb-28 pt-7 sm:px-6 lg:px-8 lg:pb-12 lg:pt-10">
           <Routes>
             <Route index element={<DashboardPage />} />
             <Route path="academico" element={<AcademicPage />} />
@@ -388,12 +382,34 @@ function UorStudentShell({ session }: { session: Awaited<ReturnType<typeof uorSt
           </Routes>
         </main>
       </div>
-      <nav aria-label="Navegação móvel UOR Estudante" className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-5 rounded-3xl border border-white/50 bg-[#050505]/95 p-1.5 shadow-2xl backdrop-blur-xl lg:hidden">
-        {navItems.filter((item) => item.to !== "/estudante/agenda").slice(0, 5).map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A4C]", isActive ? "bg-[#FF5A00] text-white" : "text-white/60")}>
-            <Icon className="h-5 w-5" /><span className="max-w-full truncate">{label}</span>
+      <nav aria-label="Navegação móvel UOR Estudante" className="uor-student-mobile-nav lg:hidden">
+        {mobilePrimary.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={to} to={to} end={end} className="uor-student-mobile-link">
+            <Icon size={19} aria-hidden="true" /><span>{label}</span>
           </NavLink>
         ))}
+        <Popover open={mobileMenu} onOpenChange={setMobileMenu}>
+          <PopoverTrigger asChild>
+            <button type="button" className="uor-student-mobile-link"
+              data-current={mobileMore.some(({ to }) => pathname === to) ? "true" : undefined}>
+              <Menu size={19} aria-hidden="true" /><span>Mais</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent side="top" align="end" sideOffset={12} collisionPadding={12} className="uor-student-mobile-menu">
+            <p className="uor-student-menu-title">Mais na área académica</p>
+            {mobileMore.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} className="uor-student-menu-item" onClick={() => setMobileMenu(false)}>
+                <Icon size={19} aria-hidden="true" /> {label}
+              </NavLink>
+            ))}
+            <Link to="/minha-area" className="uor-student-menu-item" onClick={() => setMobileMenu(false)}>
+              <FolderOpen size={19} aria-hidden="true" /> Meus projectos da feira
+            </Link>
+            <button type="button" className="uor-student-menu-item uor-student-sign-out" disabled={logout.isPending} onClick={() => logout.mutate()}>
+              <LogOut size={19} aria-hidden="true" /> {logout.isPending ? "A terminar sessão…" : "Terminar sessão"}
+            </button>
+          </PopoverContent>
+        </Popover>
       </nav>
     </div>
   );

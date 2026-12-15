@@ -92,7 +92,13 @@ function cookie(name: string) {
   return value ? decodeURIComponent(value.slice(name.length + 1)) : null;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+type StudentResponseMeta = {
+  syncedAt?: string | null;
+  stale?: boolean;
+  pagination?: { hasMore?: boolean; nextCursor?: string | null; total?: number | null };
+};
+
+async function requestEnvelope<T>(path: string, options: RequestInit = {}): Promise<{ data: T; meta?: StudentResponseMeta }> {
   const headers = new Headers(options.headers);
   headers.set("ngrok-skip-browser-warning", "true");
   const csrf = cookie("uor_csrf");
@@ -106,6 +112,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
   const payload = await response.json().catch(() => null) as {
     data?: T;
+    meta?: StudentResponseMeta;
     error?: { code?: string; message?: string };
     message?: string;
   } | null;
@@ -117,7 +124,31 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     );
   }
   if (!payload || !("data" in payload)) throw new UorStudentApiError(502, "UOR_STUDENT_RESPONSE_INVALID", "A resposta do servidor é inválida.");
-  return payload.data as T;
+  return { data: payload.data as T, meta: payload.meta };
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  return (await requestEnvelope<T>(path, options)).data;
+}
+
+function pageQuery(limit: number, cursor?: string) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return query.toString();
+}
+
+/** Local, authenticated document endpoints; never follow URLs from record attributes. */
+export function studentDocumentHref(domain: string, record: UorStudentOfficialDataset["items"][number]) {
+  if (domain === "learning.materials"
+    && record.attributes.available === true && record.attributes.downloadAvailable === true
+    && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(record.id)) {
+    return `/api/v1/student/learning/materials/${record.id}/content`;
+  }
+  if (domain === "finance.references" && typeof record.attributes.chargeRef === "string"
+    && /^scr_[A-Za-z0-9_-]{43}$/.test(record.attributes.chargeRef)) {
+    return `/api/v1/student/finance/references/${record.attributes.chargeRef}/document`;
+  }
+  return null;
 }
 
 export const uorStudentApi = {
@@ -126,13 +157,19 @@ export const uorStudentApi = {
   profile: () => request<UorStudentProfile>("/me"),
   providers: () => request<UorStudentProvider[]>("/providers"),
   averages: () => request<UorStudentAverages>("/averages"),
-  dataset: (path: string, limit = 25) => request<UorStudentOfficialDataset>(`${path}?limit=${limit}`),
-  learningItems: (path: "/learning/courses" | "/learning/materials", limit = 25) =>
-    request<Array<Record<string, unknown>>>(`${path}?limit=${limit}`).then((items): UorStudentOfficialDataset => ({
+  dataset: (path: string, limit = 25, cursor?: string) =>
+    request<UorStudentOfficialDataset>(`${path}?${pageQuery(limit, cursor)}`),
+  learningItems: (path: "/learning/courses" | "/learning/materials", limit = 25, cursor?: string) =>
+    requestEnvelope<Array<Record<string, unknown>>>(`${path}?${pageQuery(limit, cursor)}`).then(({ data: items, meta }): UorStudentOfficialDataset => ({
       domain: path === "/learning/courses" ? "learning.courses" : "learning.materials",
       items: items.map((attributes, index) => ({ id: String(attributes.id ?? `${path}:${index}`), attributes })),
-      pagination: { limit, hasMore: items.length === limit, nextCursor: null, total: null },
-      provenance: { source: "moodle", observedAt: null, coverage: items.length ? "exact" : "not_synced", stale: false },
+      pagination: {
+        limit,
+        hasMore: Boolean(meta?.pagination?.hasMore && meta.pagination.nextCursor),
+        nextCursor: meta?.pagination?.nextCursor ?? null,
+        total: meta?.pagination?.total ?? null,
+      },
+      provenance: { source: "moodle", observedAt: meta?.syncedAt ?? null, coverage: items.length ? "exact" : "not_synced", stale: Boolean(meta?.stale) },
       snapshotVersion: null,
     })),
   learningOverview: () => request<Record<string, unknown>>("/learning/overview"),
