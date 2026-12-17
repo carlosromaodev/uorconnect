@@ -38,8 +38,6 @@ const TeamInvitation = lazy(() => import("./pages/TeamInvitation"));
 const TeamCredentialInvitation = lazy(() => import("./features/nucleus/NucleusInvitation"));
 const TeamMemberProfile = lazy(() => import("./pages/TeamMemberProfile"));
 const ProductGateway = lazy(() => import("./pages/ProductGateway"));
-const UorStudentApp = lazy(() => import("./features/uor-student/UorStudentApp"));
-const UorStudentLogin = lazy(() => import("./features/uor-student/UorStudentLogin"));
 
 function RouteFallback() {
   return (
@@ -170,8 +168,6 @@ const AppContent = () => {
                 <Route path="/equipa/convite/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/perfil/:slug" element={<TeamMemberProfile />} />
                 <Route path="/validar/:token" element={<PublicValidation />} />
-                <Route path="/estudante-login" element={<UorStudentLogin />} />
-                <Route path="/estudante/*" element={<UorStudentApp />} />
                 <Route path="/eventos" element={<ProductGateway product="events" />} />
                 <Route path="/eventos/*" element={<ProductGateway product="events" />} />
                 <Route path="/direcao" element={<ProductGateway product="direction" />} />
