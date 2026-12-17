@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, ClipboardList, Clock3, FileText, FolderOpen, GraduationCap, Lightbulb, Package, Search, ShieldCheck, Store, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, ClipboardList, Clock3, FileText, FolderOpen, Lightbulb, Package, Search, ShieldCheck, Store, UsersRound } from "lucide-react";
 import { api, isAuthError, setToken, type StudentOwnedSubmissionListItem, type StudentSubmissionReceipt, type SubmissionTeamMember } from "@/lib/api";
 import { redirectToStudentLogin } from "@/lib/auth-routing";
 import ProjectInvites from "./ProjectInvites";
@@ -212,9 +212,6 @@ export default function Inscricoes() {
             <h1>Meus projectos</h1>
             <p>Consulta as tuas candidaturas e acompanha a confirmação da equipa.</p>
           </div>
-          <Link className="feira-project-button feira-project-academic" to="/estudante">
-            <GraduationCap size={18} aria-hidden="true" /> Área académica
-          </Link>
         </div>
       )}
       {!projectId && items && !error && <ProfilePhoto onExpired={() => returnToLogin(pathname + search)} />}
