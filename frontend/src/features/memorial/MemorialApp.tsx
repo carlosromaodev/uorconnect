@@ -86,7 +86,7 @@ export default function MemorialApp() {
     const memorial = query.data;
     body = (
       <>
-        {screen === "intro" && <IntroScreen memorial={memorial} />}
+        {screen === "intro" && <><DesktopMemorialIntro memorial={memorial} /><IntroScreen memorial={memorial} /></>}
         {screen === "home" && <HomeScreen memorial={memorial} />}
         {screen === "deck" && <DeckScreen memorial={memorial} />}
         {screen === "list" && <ListScreen memorial={memorial} />}
@@ -235,6 +235,83 @@ function useKeys(handlers: Record<string, () => void>, enabled = true) {
 /* ---------- M01 Intro ---------- */
 
 const INTRO_WALL = ["f04", "f02", "f07", "f08", "f23", "f19", "f09", "f13", "f21", "f27", "f29", "f16", "f20", "f05", "f24", "f18", "f06", "f03"];
+
+/** The desktop landing opens the Memorial. The existing mobile cover stays unchanged. */
+function DesktopMemorialIntro({ memorial }: { memorial: Memorial }) {
+  const photos = ["f04", "f23", "f09"].flatMap((key) => {
+    const match = memorial.photos.find((photo) => photo.key === key);
+    return match ? [match] : [];
+  });
+  const cover = photos[0] ?? memorial.photos[0];
+  const sections = [
+    { to: "/projetos", title: "Projectos", detail: "Conhece os trabalhos e as equipas.", Icon: IconGrid },
+    { to: "/galeria", title: "Galeria", detail: "Revisita os momentos em fotografia.", Icon: IconImage },
+    { to: "/premios", title: "Prémios", detail: "Vê os projectos distinguidos.", Icon: IconTrophy },
+    { to: "/numeros", title: "Em números", detail: "Consulta os dados guardados.", Icon: IconBars },
+  ];
+
+  return (
+    <div className="m-desk-home">
+      <header className="m-desk-header">
+        <div className="m-desk-wrap m-desk-nav">
+          <Link className="m-desk-brand" to="/" aria-label="Início do Memorial">
+            <img src="/memorial/logo.svg" alt="UÓR Connect" />
+            <span>Memorial</span>
+          </Link>
+          <nav aria-label="Acervo do Memorial">
+            <Link to="/" aria-current="page">Início</Link>
+            <Link to="/projetos">Projectos</Link>
+            <Link to="/galeria">Galeria</Link>
+            <Link to="/premios">Prémios</Link>
+          </nav>
+          <div className="m-desk-nav-actions">
+            <Link to="/minha-area">Minha área</Link>
+            <Link className="m-desk-button is-primary" to="/inscricao">Inscrição na feira <IconArrowRight size={16} /></Link>
+          </div>
+        </div>
+      </header>
+      <div className="m-desk-wrap m-desk-main">
+        <section aria-labelledby="m-desk-title" className="m-desk-hero">
+          <div className="m-desk-story">
+            <p className="m-desk-eyebrow"><span /> UÓR Connect <i /> Acervo da feira</p>
+            <h1 id="m-desk-title">Memorial<span>.</span></h1>
+            <p className="m-desk-lead">Os projectos, as equipas e os momentos que ficaram da feira da Universidade Óscar Ribas.</p>
+            <div className="m-desk-hero-actions">
+              <Link className="m-desk-button is-primary" to="/inicio">Explorar o Memorial <IconArrowRight size={17} /></Link>
+              <Link className="m-desk-button" to="/inscricao">Inscrição na feira <IconArrowRight size={16} /></Link>
+            </div>
+            <dl className="m-desk-stats" aria-label="Números do acervo">
+              <div><dt>{fmt(memorial.totals.projects)}</dt><dd>projectos</dd></div>
+              <div><dt>{fmt(memorial.totals.voters)}</dt><dd>estudantes</dd></div>
+              <div><dt>{fmt(memorial.totals.photos)}</dt><dd>fotografias</dd></div>
+            </dl>
+          </div>
+          <Link className="m-desk-cover" to="/galeria" aria-label="Abrir galeria do Memorial">
+            {cover && <img src={sized(cover.url, "large")} alt="" fetchPriority="high" decoding="async" />}
+            <span className="m-desk-photo-tag">Acervo fotográfico</span>
+            <span className="m-desk-photo-caption"><span>Momentos da feira <small>Universidade Óscar Ribas</small></span><i><IconOpen size={19} /></i></span>
+          </Link>
+        </section>
+        <section className="m-desk-index" aria-labelledby="m-desk-index-title">
+          <div className="m-desk-section-heading"><div><p className="m-desk-eyebrow">O acervo</p><h2 id="m-desk-index-title">Explora os registos da feira</h2></div><Link to="/inicio">Ver o Memorial <IconArrowRight size={17} /></Link></div>
+          <div className="m-desk-grid">
+            {sections.map(({ to, title, detail, Icon }, index) => (
+              <Link className="m-desk-tile" to={to} key={to}>
+                <span className="m-desk-tile-top"><i><Icon size={18} /></i><small>0{index + 1}</small></span>
+                <h3>{title}</h3><p>{detail}</p><IconArrowRight size={17} />
+              </Link>
+            ))}
+          </div>
+        </section>
+        <aside className="m-desk-join" aria-labelledby="m-desk-join-title">
+          <div><p className="m-desk-eyebrow">Nova feira</p><h2 id="m-desk-join-title">Tens algo para apresentar?</h2><p>Inscreve um projecto, um negócio ou um produto.</p></div>
+          <Link className="m-desk-button is-primary" to="/inscricao">Inscrição na feira <IconArrowRight size={17} /></Link>
+        </aside>
+        <footer className="m-desk-footer"><span>Memorial · UÓR Connect</span><Link to={ADMIN_HREF}>Entrar na administração</Link></footer>
+      </div>
+    </div>
+  );
+}
 
 function IntroScreen({ memorial }: { memorial: Memorial }) {
   const wall = useMemo(() => {
@@ -1022,3 +1099,4 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
     </div>
   );
 }
+
