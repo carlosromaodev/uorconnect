@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, ClipboardList, Clock3, FileText, FolderOpen, Lightbulb, Package, Search, ShieldCheck, Store, UsersRound } from "lucide-react";
+import { BookOpen, Check, Hexagon, QrCode, Ticket, ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, ClipboardList, Clock3, FileText, FolderOpen, Lightbulb, Package, Search, ShieldCheck, Store, UsersRound } from "lucide-react";
 import { api, isAuthError, setToken, type StudentOwnedSubmissionListItem, type StudentSubmissionReceipt, type SubmissionTeamMember } from "@/lib/api";
 import { redirectToStudentLogin } from "@/lib/auth-routing";
 import ProjectInvites from "./ProjectInvites";
 import ProfilePhoto from "./ProfilePhoto";
 import ExhibitorManual from "./ExhibitorManual";
+import { getExhibitorManualState } from "./exhibitor-manual-state";
 import { FairTicketActions, FairTicketPreview } from "@/pages/FairTicket";
 import { canManageProjectInvites } from "./project-invite";
 import "./meus-projetos.css";
@@ -43,6 +44,134 @@ function RoleTag({ responsible }: { responsible: boolean }) {
   return <span className="feira-project-tag" data-tone={responsible ? "owner" : "member"}>
     <Icon size={15} aria-hidden="true" />{responsible ? "Responsável" : "Membro da equipa"}
   </span>;
+}
+
+function JourneyAvatar({ name, url }: { name: string; url: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase("pt-AO");
+  return <span className="feira-journey-avatar" aria-hidden="true">
+    {url && !failed ? <img src={url} alt="" width={21} height={21} onError={() => setFailed(true)} /> : initials}
+  </span>;
+}
+
+function confirmedAvatar(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (url.origin !== window.location.origin || !/^\/(?:api\/)?media\/files\/avatars\/[\w./-]+$/i.test(url.pathname)) return null;
+    return url.pathname.startsWith("/api/") ? url.pathname : "/api" + url.pathname;
+  } catch { return null; }
+}
+
+function ConfirmedProjectMembers({ members }: { members: SubmissionTeamMember[] }) {
+  const confirmed = useMemo(() => members.filter((member) => member.confirmed), [members]);
+  const [visible, setVisible] = useState(0);
+  const [profile, setProfile] = useState<{ studentNumber: string; avatarUrl?: string | null } | null>(null);
+  const region = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLDivElement>(null);
+  const overflowSize = useRef<HTMLSpanElement>(null);
+  const names = confirmed.map((member) => member.studentName?.trim() || member.name.trim() || "Membro");
+  const hasConfirmed = confirmed.length > 0;
+
+  useEffect(() => {
+    if (!hasConfirmed) return;
+    let active = true;
+    api.auth.me().then((me) => {
+      if (active && me.studentNumber) setProfile({ studentNumber: me.studentNumber, avatarUrl: me.avatarUrl });
+    }).catch(() => { /* The roster remains readable with initials. */ });
+    return () => { active = false; };
+  }, [hasConfirmed]);
+
+  useLayoutEffect(() => {
+    const rail = region.current;
+    const measure = ruler.current;
+    const overflow = overflowSize.current;
+    if (!rail || !measure || !overflow) return;
+    const recalculate = () => {
+      const available = rail.clientWidth;
+      const widths = Array.from(measure.children, (child) => child.getBoundingClientRect().width);
+      const gap = Number.parseFloat(getComputedStyle(measure).columnGap) || 0;
+      const more = overflow.getBoundingClientRect().width;
+      const full = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * gap;
+      if (full <= available) { setVisible(widths.length); return; }
+      let used = 0;
+      let fit = 0;
+      for (const width of widths) {
+        const next = used + (fit > 0 ? gap : 0) + width;
+        if (next + gap + more > available) break;
+        used = next;
+        fit++;
+      }
+      setVisible(fit);
+    };
+    recalculate();
+    const observer = new ResizeObserver(recalculate);
+    observer.observe(rail);
+    observer.observe(measure);
+    return () => observer.disconnect();
+  }, [confirmed]);
+
+  if (!confirmed.length) return null;
+  const hidden = confirmed.length - visible;
+  return <div className="feira-journey-contents">
+    <h3>Membros confirmados</h3>
+    <div className="feira-journey-roster" ref={region}>
+      <ul aria-label="Membros confirmados" className="feira-journey-line">
+        {confirmed.slice(0, visible).map((member, index) => {
+          const photo = profile && profile.studentNumber === member.studentNumber ? confirmedAvatar(profile.avatarUrl) : null;
+          return <li className="feira-journey-member" key={member.id}>
+            <JourneyAvatar key={photo ?? "initials"} name={names[index]} url={photo} /><span className="feira-journey-name">{names[index]}</span>
+          </li>;
+        })}
+        {hidden > 0 && <li className="feira-journey-more" aria-label={hidden + (hidden === 1 ? " membro confirmado a mais" : " membros confirmados a mais")}>+{hidden}</li>}
+      </ul>
+      <div aria-hidden="true" className="feira-journey-gauge">
+        <div className="feira-journey-line" ref={ruler}>{names.map((name, index) =>
+          <span className="feira-journey-member" key={confirmed[index].id}><span className="feira-journey-avatar" /><span className="feira-journey-name">{name}</span></span>
+        )}</div>
+        <span className="feira-journey-more" ref={overflowSize}>+{confirmed.length}</span>
+      </div>
+    </div>
+  </div>;
+}
+
+function ProjectJourney({ project, receipt }: { project: StudentOwnedSubmissionListItem; receipt: StudentSubmissionReceipt }) {
+  const title = useId();
+  const team = project.teamMembers;
+  const manual = getExhibitorManualState({ ...project, status: receipt.status, exhibitorPdfPath: receipt.exhibitorPdfPath });
+  const teamDone = project.teamTotalMembers > 0 && project.teamAllConfirmed && manual.pending === 0;
+  const lastConfirmation = team?.map((m) => m.confirmedAt).filter((at): at is string => !!at && !Number.isNaN(Date.parse(at))).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  // The API does not expose the approval or manual-release date. Never substitute updatedAt.
+  const steps = [
+    { label: "Projecto submetido", at: receipt.createdAt },
+    ...(teamDone ? [{ label: "Equipa confirmada", at: lastConfirmation }] : []),
+    ...(receipt.status === "APPROVED" ? [{ label: "Projecto aprovado", at: undefined }] : []),
+    ...(manual.ready ? [{ label: "Manual do expositor disponível", at: undefined }] : []),
+  ];
+  const competition = receipt.type === "PROJECT" && !["negocio", "produto"].includes(cleanSearch(receipt.area || ""));
+  return <section aria-labelledby={title} className="feira-journey">
+    <div className="feira-journey-head"><span aria-hidden="true"><Hexagon size={23} /></span><h2 id={title}>Percurso do projecto</h2></div>
+    <div className="feira-journey-count">
+      <CheckCircle2 size={16} aria-hidden="true" /><span>{steps.length} de 4</span>
+      <progress value={steps.length} max={4} aria-label="Etapas concluídas" />
+      <span>{steps.length * 25}%</span>
+    </div>
+    <ol className="feira-journey-events">
+      {steps.map(({ label, at }) => <li key={label}>
+        <span className="feira-journey-check"><Check size={11} aria-hidden="true" /></span>
+        <span>{label}</span>{at && !Number.isNaN(Date.parse(at)) && <time dateTime={at}>{formatDate(at)}</time>}
+      </li>)}
+    </ol>
+    {manual.ready && <div className="feira-journey-contents">
+      <h3>Disponível no manual</h3>
+      <ul className="feira-journey-tags">
+        <li><BookOpen size={14} aria-hidden="true" />Regras da feira</li>
+        <li><Ticket size={14} aria-hidden="true" />Passes do evento</li>
+        <li><QrCode size={14} aria-hidden="true" />{competition ? "QR do projecto" : "QR do expositor"}</li>
+      </ul>
+    </div>}
+    {team && <ConfirmedProjectMembers members={team} />}
+  </section>;
 }
 
 function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
@@ -101,6 +230,7 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
         </div>
         <FairTicketActions key={receipt.id} receipt={receipt} />
       </div>
+      <ProjectJourney project={project} receipt={receipt} />
       <div className="feira-project-detail-grid">
         <section className="feira-project-section">
           <h2>Sobre o projecto</h2>

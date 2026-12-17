@@ -127,3 +127,39 @@
 .feira-project-card-foot { border-top:0; padding-top:4px; }
 .feira-project-hero { width:min(100%,48rem); margin:0 auto; gap:10px; }
 .feira-project-hero > .feira-project-actions { justify-content:center; }
+
+/* Percurso e equipa em leitura, sem alterar os controlos existentes. */
+.feira-journey { box-sizing:border-box; min-width:0; padding:clamp(16px,3vw,23px); background:#fff; border:1px solid #e5e5e5; border-radius:17px; box-shadow:0 3px 5px #00000008,0 12px 25px #00000006; color:#252729; font:15px/1.4 Arial,sans-serif; }
+.feira-journey-head { display:flex; align-items:center; gap:11px; margin-bottom:12px; }
+.feira-journey-head > span { flex:none; display:grid; place-items:center; width:39px; height:39px; border:1px solid #ebebeb; border-radius:9px; color:#4c5051; }
+.feira-journey-head h2 { margin:0; font-size:clamp(20px,4vw,23px); line-height:1.12; font-weight:700; letter-spacing:-.03em; }
+.feira-journey-count { display:flex; align-items:center; gap:7px; width:max-content; max-width:100%; padding:5px 9px; border:1px solid #ebebeb; border-radius:999px; color:#535758; font-size:12px; }
+.feira-journey-count progress { display:block; appearance:none; width:min(86px,20vw); height:7px; border:none; background:#e6e6ea; border-radius:7px; overflow:hidden; accent-color:#269943; }
+.feira-journey-count progress::-webkit-progress-bar { background:#e6e6ea; }
+.feira-journey-count progress::-webkit-progress-value { background:#269943; border-radius:7px; }
+.feira-journey-count progress::-moz-progress-bar { background:#269943; border-radius:7px; }
+.feira-journey-events { padding:3px 0 0; margin:0 0 0 13px; list-style:none; }
+.feira-journey-events li { position:relative; display:grid; grid-template-columns:15px minmax(0,1fr) auto; gap:7px; align-items:baseline; min-width:0; padding:8px 0 8px 21px; color:#3d4042; font-size:14px; }
+.feira-journey-events li::before { position:absolute; content:""; top:0; bottom:0; left:0; border-left:1px solid #d5d6d6; }
+.feira-journey-events li::after { position:absolute; content:""; top:18px; left:1px; width:12px; border-bottom:1px solid #d5d6d6; }
+.feira-journey-events li:last-child::before { height:19px; width:13px; border-bottom:1px solid #d5d6d6; border-bottom-left-radius:6px; }
+.feira-journey-events li:last-child::after { display:none; }
+.feira-journey-events time { font-size:11px; color:#676b6d; text-align:right; }
+.feira-journey-check { display:grid; place-items:center; width:15px; height:15px; align-self:start; margin-top:2px; border-radius:50%; background:#555b5c; color:white; }
+.feira-journey-contents { margin-top:13px; border-top:1px solid #eee; padding-top:12px; }
+.feira-journey-contents h3 { margin:0 0 7px; color:#45494b; font-size:13px; font-weight:600; }
+.feira-journey-tags,.feira-journey-line { display:flex; align-items:center; gap:6px; list-style:none; padding:0; margin:0; }
+.feira-journey-tags { flex-wrap:wrap; }
+.feira-journey-tags li { display:flex; align-items:center; gap:5px; padding:4px 8px; border-radius:7px; background:#fff1ce; color:#4d4428; font-size:12px; }
+.feira-journey-tags li:nth-child(2) { background:#fae1e4; color:#673d47; }
+.feira-journey-tags li:nth-child(3) { background:#e2f0e5; color:#254d34; }
+.feira-journey-roster { position:relative; min-width:0; overflow:hidden; }
+.feira-journey-line { flex-wrap:nowrap; }
+.feira-journey-gauge { position:absolute; visibility:hidden; pointer-events:none; top:0; left:0; width:max-content; }
+.feira-journey-member,.feira-journey-more { flex:none; display:inline-flex; align-items:center; gap:5px; max-width:145px; min-height:28px; padding:3px 8px 3px 3px; border:1px solid #ededee; border-radius:999px; background:#fdfdfd; color:#44494a; font-size:12px; }
+.feira-journey-more { padding-inline:8px; font-variant-numeric:tabular-nums; }
+.feira-journey-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.feira-journey-avatar { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#dce9f7; color:#354655; overflow:hidden; font-size:9px; font-weight:700; }
+.feira-journey-member:nth-child(3n+2) .feira-journey-avatar { background:#f0e2f6; }
+.feira-journey-member:nth-child(3n+3) .feira-journey-avatar { background:#f8e1e5; }
+.feira-journey-avatar img { width:100%; height:100%; object-fit:cover; }
