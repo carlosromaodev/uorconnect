@@ -28,8 +28,9 @@ import {
   MAX_TEAM_MEMBERS,
   normalizeTeamMembersInput
 } from "../domain/submission-format";
-import { buildBoardingPassHtml, buildSubmissionCommunityUrl, parseStoredProof, proofExtensionFromMime } from "./submission-ticket";
-import { loadLogoDataUri, renderPdfFromHtml } from "../../reports/http/pdf-report.utils";
+import { buildSubmissionCommunityUrl, parseStoredProof, proofExtensionFromMime } from "./submission-ticket";
+import { buildFairTicketHtml } from "./fair-ticket";
+import { renderPdfFromHtml } from "../../reports/http/pdf-report.utils";
 import { OFFICIAL_COURSES } from "../../../shared/official-courses";
 import { prisma } from "../../../shared/prisma";
 import { normalizeAngolaPhone, normalizeStudentProfile } from "../../auth/domain/student-format";
@@ -3533,22 +3534,15 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
       return reply.code(access.status).send({ message: access.message });
     }
 
-    const generatedAt = new Date();
-    const logoDataUri = await loadLogoDataUri();
-    const publicAppUrl = env.PUBLIC_APP_URL ?? env.CORS_ORIGIN.split(",").map((item) => item.trim()).find((item) => item.startsWith("http")) ?? null;
-    const publicApiUrl = env.PUBLIC_API_URL?.replace(/\/$/, "") ?? null;
-    const html = buildBoardingPassHtml(submission, {
-      generatedAt,
-      logoDataUri,
-      publicAppUrl,
-      pdfUrl: publicApiUrl ? `${publicApiUrl}/submissions/${submission.id}/boarding-pass.pdf` : null
-    });
-    const pdf = await renderPdfFromHtml(html, {
-      footerLabel: `Talão ${submission.referenceCode}`
+    const pdf = await renderPdfFromHtml(buildFairTicketHtml(submission), {
+      preferCssPageSize: true,
+      displayHeaderFooter: false,
+      margin: { top: "0", right: "0", bottom: "0", left: "0" },
     });
 
     reply.header("Content-Type", "application/pdf");
-    reply.header("Content-Disposition", `attachment; filename="${submission.referenceCode.toLowerCase()}-talao-embarque.pdf"`);
+    reply.header("Cache-Control", "private, no-store");
+    reply.header("Content-Disposition", `attachment; filename="${submission.referenceCode.toLowerCase()}-comprovativo-inscricao.pdf"`);
     return reply.send(pdf);
   });
 
