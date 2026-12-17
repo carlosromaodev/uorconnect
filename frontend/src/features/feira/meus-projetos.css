@@ -117,3 +117,13 @@
   .feira-photo-actions { display:grid; grid-template-columns:minmax(0,1fr); }
   .feira-photo-actions .feira-project-button { width:100%; }
 }
+
+/* O próprio bilhete é a moldura visual; estado e ações ficam fora dele. */
+.feira-project-cards { gap:clamp(24px,4vw,42px) clamp(20px,3vw,32px); }
+.feira-project-card, .feira-project-card[data-stage="PENDING"], .feira-project-hero {
+  min-width:0; border:0; border-radius:0; background:none; padding:0; box-shadow:none;
+}
+.feira-project-card .feira-ticket-preview { width:100%; }
+.feira-project-card-foot { border-top:0; padding-top:4px; }
+.feira-project-hero { width:min(100%,48rem); margin:0 auto; gap:10px; }
+.feira-project-hero > .feira-project-actions { justify-content:center; }
