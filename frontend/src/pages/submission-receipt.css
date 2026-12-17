@@ -124,3 +124,13 @@
   .feira-proof-button { transition: none; }
 }
 
+
+.feira-ticket-preview{width:min(100%,48rem);margin:0;min-width:0}
+.feira-ticket-preview img{display:block;width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 5px 7px rgba(15,17,24,.15))}
+.feira-ticket-preview figcaption{min-height:7rem;display:grid;align-content:center;gap:.3rem;padding:1rem 1.15rem;color:#181714;background:#f3e8d1;border-bottom:.4rem solid #fb842b;border-radius:.5rem;overflow-wrap:anywhere}
+.feira-ticket-preview figcaption strong{font-size:clamp(1rem,2vw,1.45rem)}
+.feira-project-hero .feira-ticket-preview{margin-inline:auto}
+.feira-project-hero .feira-proof-actions{justify-content:center;margin-top:.8rem}
+.feira-project-card .feira-project-card-head{margin-top:.2rem}
+.feira-proof-card .feira-ticket-preview{margin-inline:auto}
+.feira-proof-card .feira-ticket-preview + .feira-proof-actions{margin-top:1rem}

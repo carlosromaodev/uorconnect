@@ -6,6 +6,7 @@ import { redirectToStudentLogin } from "@/lib/auth-routing";
 import ProjectInvites from "./ProjectInvites";
 import ProfilePhoto from "./ProfilePhoto";
 import ExhibitorManual from "./ExhibitorManual";
+import { FairTicketActions, FairTicketPreview } from "@/pages/FairTicket";
 import { canManageProjectInvites } from "./project-invite";
 import "./meus-projetos.css";
 import "./feira-options-motion.css";
@@ -54,7 +55,6 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const cfg = category[project.type] ?? fallbackCategory;
-  const Icon = cfg.icon;
   const expire = useNavigate();
   const { pathname } = useLocation();
 
@@ -93,13 +93,13 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
   return (
     <article className="feira-project-detail" data-feira-theme={cfg.palette}>
       <div className="feira-project-hero">
-        <span className="feira-project-symbol"><Icon size={26} strokeWidth={1.75} aria-hidden="true" /></span>
-        <span className="feira-project-eyebrow">{receipt.typeLabel} · {receipt.referenceCode}</span>
-        <h1>{receipt.name}</h1>
+        <h1 className="sr-only">{receipt.name}</h1>
+        <FairTicketPreview key={receipt.id} ticket={receipt} />
         <div className="feira-project-actions">
           <StatusTag status={receipt.status} label={receipt.statusLabel} />
           <RoleTag responsible={receipt.viewerRole === "RESPONSAVEL"} />
         </div>
+        <FairTicketActions key={receipt.id} receipt={receipt} />
       </div>
       <div className="feira-project-detail-grid">
         <section className="feira-project-section">
@@ -263,15 +263,13 @@ export default function Inscricoes() {
           <div className="feira-project-cards">
           {shown.map((item) => {
             const cfg = category[item.type] ?? fallbackCategory;
-            const Icon = cfg.icon;
             return (
               <article key={item.id} className="feira-project-card" data-feira-theme={cfg.palette} data-stage={item.status}>
+                <h2 className="sr-only">{item.name}</h2>
+                <FairTicketPreview key={item.id} ticket={item} />
                 <div className="feira-project-card-head">
-                  <span className="feira-project-symbol"><Icon size={23} strokeWidth={1.75} aria-hidden="true" /></span>
                   <StatusTag status={item.status} label={item.statusLabel} />
                 </div>
-                <span className="feira-project-eyebrow">{item.typeLabel} · {item.referenceCode}</span>
-                <h2>{item.name}</h2>
                 <p>{item.description || (item.viewerRole === "RESPONSAVEL" ? "Candidatura submetida por ti." : "Fazes parte desta equipa.")}</p>
                 <div className="feira-project-card-foot">
                   <RoleTag responsible={item.viewerRole === "RESPONSAVEL"} />

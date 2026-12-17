@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Download, ExternalLink, ImageDown, Loader2 } from "lucide-react";
-import { WhatsappLogo } from "@phosphor-icons/react";
+import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ResponsiveDocumentViewer } from "@/components/documents/ResponsiveDocumentViewer";
 import { api, type StudentSubmissionReceipt, isAuthError, setToken } from "@/lib/api";
-import { downloadBlobFile, formatDateTime, toAbsoluteAssetUrl } from "@/lib/student-documents";
-import { getShareProofFields, registrationInviteMessage, renderShareProof, whatsappRegistrationShare } from "./submission-receipt-share";
+import { formatDateTime, toAbsoluteAssetUrl } from "@/lib/student-documents";
+import { FairTicketActions, FairTicketPreview } from "./FairTicket";
 import "./submission-receipt.css";
 
 function PaymentDetails({ receipt }: { receipt: StudentSubmissionReceipt }) {
@@ -32,84 +30,7 @@ function PaymentDetails({ receipt }: { receipt: StudentSubmissionReceipt }) {
   );
 }
 
-function ReceiptShare({ receipt }: { receipt: StudentSubmissionReceipt }) {
-  const [open, setOpen] = useState(false);
-  const [card, setCard] = useState<File | null>(null);
-  const [cardFailed, setCardFailed] = useState(false);
-  const [sharing, setSharing] = useState(false);
 
-  useEffect(() => {
-    if (!open || card) return;
-    let active = true;
-    setCardFailed(false);
-    renderShareProof(getShareProofFields(receipt))
-      .then((file) => { if (active) setCard(file); })
-      .catch(() => { if (active) setCardFailed(true); });
-    return () => { active = false; };
-  }, [open, card, receipt]);
-
-  const supportsFiles = Boolean(card && typeof navigator.share === "function" &&
-    typeof navigator.canShare === "function" && navigator.canShare({ files: [card] }));
-
-  async function shareCard() {
-    if (!card || !supportsFiles) return;
-    setSharing(true);
-    try {
-      await navigator.share({ files: [card], text: registrationInviteMessage });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        toast.error("Não foi possível anexar a imagem. Guarda-a e abre o WhatsApp para enviar.");
-      }
-    } finally {
-      setSharing(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button type="button" className="feira-proof-button feira-proof-button--whatsapp">
-          <WhatsappLogo size={23} weight="fill" aria-hidden="true" /> Partilhar no WhatsApp
-        </button>
-      </DialogTrigger>
-      <DialogContent className="feira-proof-dialog">
-        <DialogHeader>
-          <DialogTitle>Partilhar com colegas</DialogTitle>
-          <DialogDescription>
-            A imagem mostra a inscrição, sem incluir o teu telefone, os nomes da equipa ou links privados.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="feira-proof-message">
-          <span>Mensagem pronta</span>
-          <p>{registrationInviteMessage}</p>
-        </div>
-        <div className="feira-proof-share-actions">
-          {supportsFiles && (
-            <button type="button" className="feira-proof-button feira-proof-button--whatsapp" disabled={sharing} onClick={() => void shareCard()}>
-              <WhatsappLogo size={22} weight="fill" aria-hidden="true" /> Partilhar imagem e mensagem
-            </button>
-          )}
-          <a className={"feira-proof-button " + (!supportsFiles ? "feira-proof-button--whatsapp" : "feira-proof-button--outline")}
-             href={whatsappRegistrationShare} target="_blank" rel="noopener noreferrer">
-            <WhatsappLogo size={21} weight="fill" aria-hidden="true" /> Abrir WhatsApp com a mensagem
-          </a>
-          {card && (
-            <button type="button" className="feira-proof-button feira-proof-button--outline" onClick={() => downloadBlobFile(card, card.name)}>
-              <ImageDown size={19} aria-hidden="true" /> Guardar imagem do comprovativo
-            </button>
-          )}
-        </div>
-        {supportsFiles ? (
-          <p className="feira-proof-share-hint">Escolhe o WhatsApp no menu de partilha e revê a mensagem antes de enviar.</p>
-        ) : card ? (
-          <p className="feira-proof-share-hint">Para incluir o comprovativo, guarda a imagem e anexa-a na conversa.</p>
-        ) : (
-          <p className="feira-proof-share-hint" role="status">{cardFailed ? "Não foi possível gerar a imagem. A mensagem continua disponível." : "A preparar a imagem do comprovativo…"}</p>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 export default function SubmissionReceipt() {
   const { id } = useParams<{ id: string }>();
@@ -117,7 +38,6 @@ export default function SubmissionReceipt() {
   const submissionId = Number(id);
   const [loading, setLoading] = useState(true);
   const [receipt, setReceipt] = useState<StudentSubmissionReceipt | null>(null);
-  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     const previous = document.title;
@@ -148,19 +68,6 @@ export default function SubmissionReceipt() {
     return () => { active = false; };
   }, [navigate, submissionId]);
 
-  async function handleDownload() {
-    if (!receipt) return;
-    setDownloading(true);
-    try {
-      const pdf = await api.submissions.boardingPassPdf(receipt.id);
-      downloadBlobFile(pdf, receipt.referenceCode.toLowerCase() + "-talao.pdf");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível descarregar o PDF.");
-    } finally {
-      setDownloading(false);
-    }
-  }
-
   return (
     <section className="feira-proof-page">
       <Link className="feira-back" to="/minha-area"><ArrowLeft size={16} aria-hidden="true" /> Meus projectos</Link>
@@ -176,16 +83,9 @@ export default function SubmissionReceipt() {
       ) : (
         <>
           <article className="feira-proof-card">
-            <div className="feira-proof-kicker"><Check size={15} strokeWidth={2.4} aria-hidden="true" /> Comprovativo de inscrição</div>
-            <h1>Inscrição registada</h1>
-            <p className="feira-proof-project">{receipt.name}</p>
-            <div className="feira-proof-actions" aria-label="Ações do comprovativo">
-              <button type="button" className="feira-proof-button feira-proof-button--primary" onClick={() => void handleDownload()} disabled={downloading}>
-                {downloading ? <Loader2 size={20} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
-                {downloading ? "A preparar o PDF…" : "Descarregar PDF oficial"}
-              </button>
-              <ReceiptShare key={receipt.id} receipt={receipt} />
-            </div>
+            <h1 className="sr-only">Comprovativo de inscrição: {receipt.name}</h1>
+            <FairTicketPreview key={receipt.id} ticket={receipt} />
+            <FairTicketActions key={receipt.id} receipt={receipt} />
             <dl className="feira-proof-meta">
               <div><dt>Referência</dt><dd>{receipt.referenceCode}</dd></div>
               <div><dt>Estado</dt><dd>{receipt.statusLabel}</dd></div>
@@ -216,4 +116,5 @@ export default function SubmissionReceipt() {
     </section>
   );
 }
+
 
