@@ -163,3 +163,9 @@
 .feira-journey-member:nth-child(3n+2) .feira-journey-avatar { background:#f0e2f6; }
 .feira-journey-member:nth-child(3n+3) .feira-journey-avatar { background:#f8e1e5; }
 .feira-journey-avatar img { width:100%; height:100%; object-fit:cover; }
+.feira-journey-description { margin:0 0 9px; color:#4c5051; font-size:14px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.feira-journey-facts { margin:0; }
+.feira-journey-facts div { display:grid; grid-template-columns:minmax(0,5rem) minmax(0,1fr); gap:7px; padding:5px 0; font-size:13px; line-height:1.4; }
+.feira-journey-facts div + div { border-top:1px solid #f0f0f0; }
+.feira-journey-facts dt { color:#606264; }
+.feira-journey-facts dd { margin:0; color:#343739; font-weight:600; overflow-wrap:anywhere; }

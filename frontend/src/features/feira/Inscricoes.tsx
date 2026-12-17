@@ -162,6 +162,16 @@ function ProjectJourney({ project, receipt }: { project: StudentOwnedSubmissionL
         <span>{label}</span>{at && !Number.isNaN(Date.parse(at)) && <time dateTime={at}>{formatDate(at)}</time>}
       </li>)}
     </ol>
+    <div className="feira-journey-contents">
+      <h3>Sobre o projecto</h3>
+      <p className="feira-journey-description">{receipt.description || "Sem descrição incluída na candidatura."}</p>
+      <dl className="feira-journey-facts">
+        <div><dt>Área</dt><dd>{receipt.area || "Não indicada"}</dd></div>
+        {receipt.course && <div><dt>Curso</dt><dd>{receipt.course}</dd></div>}
+        {receipt.stage && <div><dt>Estágio</dt><dd>{receipt.stage}</dd></div>}
+        {receipt.category && <div><dt>Categoria</dt><dd>{receipt.category}</dd></div>}
+      </dl>
+    </div>
     {manual.ready && <div className="feira-journey-contents">
       <h3>Disponível no manual</h3>
       <ul className="feira-journey-tags">
@@ -231,39 +241,26 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
         <FairTicketActions key={receipt.id} receipt={receipt} />
       </div>
       <ProjectJourney project={project} receipt={receipt} />
-      <div className="feira-project-detail-grid">
-        <section className="feira-project-section">
-          <h2>Sobre o projecto</h2>
-          <p className="feira-project-description">{receipt.description || "Sem descrição incluída na candidatura."}</p>
-          <dl className="feira-project-details">
-            <div><dt>Área</dt><dd>{receipt.area || "Não indicada"}</dd></div>
-            {receipt.course && <div><dt>Curso</dt><dd>{receipt.course}</dd></div>}
-            {receipt.stage && <div><dt>Estágio</dt><dd>{receipt.stage}</dd></div>}
-            {receipt.category && <div><dt>Categoria</dt><dd>{receipt.category}</dd></div>}
-            <div><dt>Submetido em</dt><dd>{formatDate(receipt.createdAt)}</dd></div>
-          </dl>
-        </section>
-        <section className="feira-project-section">
-          <div className="feira-project-team-head">
-            <h2><UsersRound size={19} aria-hidden="true" /> Equipa</h2>
-            {total > 0 && <span className="feira-project-tag" data-tone={confirmed === total ? "done" : "pending"}>{confirmed === total ? <CheckCircle2 size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />}{confirmed}/{total} confirmados</span>}
-          </div>
-          {team.length ? (
-            <ul className="feira-project-team-view">
-              {team.map((member) => (
-                <li key={member.id}>
-                  <strong>{member.name}</strong>
-                  <span className="feira-project-tag" data-tone={member.isResponsible ? "owner" : member.confirmed ? "done" : member.isExternal ? "member" : "pending"}>
-                    {member.isResponsible ? <ShieldCheck size={14} aria-hidden="true" /> : member.confirmed ? <CheckCircle2 size={14} aria-hidden="true" /> : member.isExternal ? null : <Clock3 size={14} aria-hidden="true" />}
-                    {member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Externo" : "Pendente"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="feira-project-note">Sem membros adicionais.</p>}
-          {canManage && <ProjectInvites project={project} onExpired={onExpired} onTeamUpdated={onTeamUpdated} />}
-        </section>
-      </div>
+      <section className="feira-project-section">
+        <div className="feira-project-team-head">
+          <h2><UsersRound size={19} aria-hidden="true" /> Equipa</h2>
+          {total > 0 && <span className="feira-project-tag" data-tone={confirmed === total ? "done" : "pending"}>{confirmed === total ? <CheckCircle2 size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />}{confirmed}/{total} confirmados</span>}
+        </div>
+        {team.length ? (
+          <ul className="feira-project-team-view">
+            {team.map((member) => (
+              <li key={member.id}>
+                <strong>{member.name}</strong>
+                <span className="feira-project-tag" data-tone={member.isResponsible ? "owner" : member.confirmed ? "done" : member.isExternal ? "member" : "pending"}>
+                  {member.isResponsible ? <ShieldCheck size={14} aria-hidden="true" /> : member.confirmed ? <CheckCircle2 size={14} aria-hidden="true" /> : member.isExternal ? null : <Clock3 size={14} aria-hidden="true" />}
+                  {member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Externo" : "Pendente"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="feira-project-note">Sem membros adicionais.</p>}
+        {canManage && <ProjectInvites project={project} onExpired={onExpired} onTeamUpdated={onTeamUpdated} />}
+      </section>
       <ExhibitorManual key={id} project={{ ...project, status: receipt.status, exhibitorPdfPath: receipt.exhibitorPdfPath }} onExpired={onExpired} />
       <div className="feira-project-actions">
         <Link className="feira-project-button" to={`/submissoes/${id}`}><FileText size={17} aria-hidden="true" /> Consultar recibo</Link>
