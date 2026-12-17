@@ -1518,6 +1518,7 @@ const Admin = ({
   >(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [exportingReport, setExportingReport] = useState(false);
+  const [endingSession, setEndingSession] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("todos");
   const [filterTipo, setFilterTipo] = useState<string>("todos");
@@ -2338,6 +2339,19 @@ const Admin = ({
             : "Falha ao exportar analytics.",
         );
       }
+    }
+  };
+
+  const handleEndSession = async () => {
+    if (endingSession) return;
+    setEndingSession(true);
+    try {
+      await api.auth.logout();
+      window.location.replace("/admin/login");
+    } catch {
+      toast.error("Não foi possível confirmar o fim da sessão. Tenta novamente.");
+    } finally {
+      setEndingSession(false);
     }
   };
 
@@ -6435,6 +6449,20 @@ const Admin = ({
                   <Download className="h-3 w-3" />
                 )}
                 <span className="hidden sm:inline">Exportar PDF</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Terminar sessão (Sair)"
+                title="Terminar sessão"
+                className="h-10 gap-1.5 rounded-lg text-xs"
+                onClick={() => void handleEndSession()}
+                disabled={endingSession}
+              >
+                {endingSession ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <LogOut aria-hidden="true" className="h-4 w-4" />}
+                <span className="hidden sm:inline">{endingSession ? "A terminar…" : "Terminar sessão"}</span>
+                <span className="sm:hidden">{endingSession ? "A sair…" : "Sair"}</span>
               </Button>
             </div>
           </header>
