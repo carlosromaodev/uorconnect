@@ -142,24 +142,30 @@ function ProjectJourney({ project, receipt }: { project: StudentOwnedSubmissionL
   const teamDone = project.teamTotalMembers > 0 && project.teamAllConfirmed && manual.pending === 0;
   const lastConfirmation = team?.map((m) => m.confirmedAt).filter((at): at is string => !!at && !Number.isNaN(Date.parse(at))).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   // The API does not expose the approval or manual-release date. Never substitute updatedAt.
+  const approved = receipt.status === "APPROVED";
+  const rejected = receipt.status === "REJECTED";
   const steps = [
-    { label: "Projecto submetido", at: receipt.createdAt },
-    ...(teamDone ? [{ label: "Equipa confirmada", at: lastConfirmation }] : []),
-    ...(receipt.status === "APPROVED" ? [{ label: "Projecto aprovado", at: undefined }] : []),
-    ...(manual.ready ? [{ label: "Manual do expositor disponível", at: undefined }] : []),
+    { label: "Projecto submetido", done: true, at: receipt.createdAt, note: "" },
+    { label: teamDone ? "Equipa confirmada" : "Confirmação da equipa", done: teamDone, at: teamDone ? lastConfirmation : undefined, note: rejected ? "Encerrado" : manual.pending > 0 && !teamDone ? "A aguardar membros" : "Pendente" },
+    { label: approved ? "Projecto aprovado" : rejected ? "Projecto recusado" : "Aprovação do projecto", done: approved, at: undefined, note: rejected ? "Não aprovado" : "Em análise" },
+    { label: manual.ready ? "Manual do expositor disponível" : "Manual do expositor", done: manual.ready, at: undefined, note: rejected ? "Não disponível" : manual.reason === "approval" ? "A aguardar aprovação" : manual.reason === "team" ? "A aguardar equipa" : "A aguardar liberação" },
   ];
+  const completed = steps.filter(({ done }) => done).length;
   const competition = receipt.type === "PROJECT" && !["negocio", "produto"].includes(cleanSearch(receipt.area || ""));
   return <section aria-labelledby={title} className="feira-journey">
     <div className="feira-journey-head"><span aria-hidden="true"><Hexagon size={23} /></span><h2 id={title}>Percurso do projecto</h2></div>
     <div className="feira-journey-count">
-      <CheckCircle2 size={16} aria-hidden="true" /><span>{steps.length} de 4</span>
-      <progress value={steps.length} max={4} aria-label="Etapas concluídas" />
-      <span>{steps.length * 25}%</span>
+      <CheckCircle2 size={16} aria-hidden="true" /><span>{completed} de 4</span>
+      <progress value={completed} max={4} aria-label="Etapas concluídas" />
+      <span>{completed * 25}%</span>
     </div>
     <ol className="feira-journey-events">
-      {steps.map(({ label, at }) => <li key={label}>
-        <span className="feira-journey-check"><Check size={11} aria-hidden="true" /></span>
-        <span>{label}</span>{at && !Number.isNaN(Date.parse(at)) && <time dateTime={at}>{formatDate(at)}</time>}
+      {steps.map(({ label, done, at, note }) => <li key={label} data-stage={done ? "done" : "pending"}>
+        <span className={done ? "feira-journey-check" : "feira-journey-check !bg-transparent border border-[#a5a8a9]"} aria-hidden="true">{done && <Check size={11} />}</span>
+        <span className={done ? undefined : "text-[#5c6264]"}>{label}</span>
+        {done && <span className="sr-only">Concluída</span>}
+        {done && at && !Number.isNaN(Date.parse(at)) && <time dateTime={at}>{formatDate(at)}</time>}
+        {!done && <span className="text-right text-[11px] text-[#61676a]">{note}</span>}
       </li>)}
     </ol>
     <div className="feira-journey-contents">
