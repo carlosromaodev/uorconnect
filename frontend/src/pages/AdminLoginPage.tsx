@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, CircleAlert, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { NucleusHandoff, NucleusLayout } from "@/features/nucleus/NucleusLayout";
+import { NucleusLayout } from "@/features/nucleus/NucleusLayout";
 import { ApiError, api, getToken, setToken } from "@/lib/api";
 
 function loginError(error: unknown) {
@@ -16,7 +16,6 @@ function loginError(error: unknown) {
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
-  const [desktop, setDesktop] = useState(true);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -65,8 +64,7 @@ export default function AdminLoginPage() {
   }
 
   const screen = stage === "verified" ? "A05" : stage === "authenticating" ? "A04" : error ? "A03" : "A02";
-  return <NucleusLayout screen={screen} title="Consola" handoff={desktop ? <NucleusHandoff admin
-    url={new URL(window.location.pathname, window.location.origin).href} onContinue={() => setDesktop(false)} /> : undefined}>
+  return <NucleusLayout screen={screen} title="Consola">
     <section className="nucleus-auth nucleus-flow-stack nucleus-screen">
       <div className="nucleus-heading">
         <h1>Entrar na consola</h1>
