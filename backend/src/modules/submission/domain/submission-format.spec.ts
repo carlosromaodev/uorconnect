@@ -18,15 +18,15 @@ describe("submission-format", () => {
     expect(countTeamMembers(members)).toBe(2);
   });
 
-  it("permite equipas com ate 17 membros normalizados", () => {
+  it("permite equipas com até 39 membros normalizados", () => {
     const rawMembers = Array.from(
-      { length: 18 },
+      { length: 40 },
       (_, index) => `Membro ${index + 1}`,
     );
     const members = normalizeTeamMembersInput(rawMembers);
 
-    expect(MAX_TEAM_MEMBERS).toBe(17);
-    expect(members).toHaveLength(17);
-    expect(members.at(-1)).toBe("Membro 17");
+    expect(MAX_TEAM_MEMBERS).toBe(39);
+    expect(members).toHaveLength(39);
+    expect(members.at(-1)).toBe("Membro 39");
   });
 });

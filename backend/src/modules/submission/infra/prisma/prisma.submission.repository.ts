@@ -96,12 +96,13 @@ function buildSubmissionWriteData(data: CreateSubmissionInput, options?: { inclu
 }
 
 export class PrismaSubmissionRepository implements SubmissionRepository {
+  constructor(private readonly writeClient: Prisma.TransactionClient = prisma) {}
   async create(data: CreateSubmissionInput): Promise<Submission> {
     const referenceCode = data.referenceCode ?? (await this.nextReference());
 
     try {
       const { writeData } = buildSubmissionWriteData(data);
-      const submission = await prisma.submission.create({
+      const submission = await this.writeClient.submission.create({
         data: {
           referenceCode,
           ...writeData,
@@ -115,7 +116,7 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
       }
 
       const { writeData } = buildSubmissionWriteData(data, { includeOwnership: false });
-      const submission = await prisma.submission.create({
+      const submission = await this.writeClient.submission.create({
         data: {
           referenceCode,
           ...writeData,
@@ -240,7 +241,7 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
   }
 
   async hasDuplicate(name: string, leaderPhone: string): Promise<boolean> {
-    const count = await prisma.submission.count({ where: { name, leaderPhone, deletedAt: null } });
+    const count = await this.writeClient.submission.count({ where: { name, leaderPhone, deletedAt: null } });
     return count > 0;
   }
 

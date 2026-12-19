@@ -33,6 +33,7 @@ type SubmissionTeamSource = {
 type SubmissionMemberView = {
   id: number;
   name: string;
+  numberedSlot?: number;
   confirmed: boolean;
   confirmedAt: string | null;
   expectedStudentNumber: string | null;
@@ -51,6 +52,7 @@ type SubmissionMemberView = {
 type SubmissionMemberViewSource = {
   id: number;
   name: string;
+  numberedSlot?: number | null;
   confirmedAt?: Date | string | null;
   expectedStudentNumber?: string | null;
   studentNumber?: string | null;
@@ -98,6 +100,7 @@ export function buildSubmissionTeamMemberView(
   return {
     id: member.id,
     name: member.name,
+    ...(member.numberedSlot != null ? { numberedSlot: member.numberedSlot } : {}),
     confirmed: Boolean(member.confirmedAt),
     confirmedAt: toIsoString(member.confirmedAt),
     expectedStudentNumber: member.expectedStudentNumber ?? null,
@@ -485,11 +488,18 @@ export async function syncSubmissionTeamMembers(submission: SubmissionTeamSource
 }
 
 export async function buildSubmissionTeamPayload(env: Env, submission: SubmissionTeamSource) {
-  const confirmationRequired = isSubmissionTeamConfirmationRequired(submission);
-  const token = confirmationRequired
+  const numbered = await prisma.numberedSubmissionInvite.findUnique({
+    where: { submissionId: submission.id }, select: { token: true, cancelledAt: true },
+  });
+  const confirmationRequired = numbered
+    ? submission.status !== "REJECTED"
+    : isSubmissionTeamConfirmationRequired(submission);
+  const token = confirmationRequired && !numbered
     ? await ensureSubmissionTeamInviteToken(submission.id)
     : null;
-  const members = await syncSubmissionTeamMembers(submission);
+  const members = numbered
+    ? await prisma.submissionMember.findMany({ where: { submissionId: submission.id }, orderBy: { numberedSlot: "asc" } })
+    : await syncSubmissionTeamMembers(submission);
   const leaderName = submission.leaderName?.trim() || null;
   const leaderKey = leaderName ? normalizeSubmissionMemberKey(leaderName) : null;
   const leaderStudentNumber = submission.studentNumberSnapshot?.trim() || null;
@@ -537,7 +547,9 @@ export async function buildSubmissionTeamPayload(env: Env, submission: Submissio
       leaderName: submission.leaderName ?? null,
       detailPath: `/projeto/${slug}`,
     },
-    inviteUrl: token ? buildTeamInviteUrl(env, token) : null,
+    inviteUrl: numbered && !numbered.cancelledAt && confirmationRequired
+      ? `${publicAppBaseUrl(env)}/equipa/vagas/${numbered.token}`
+      : token ? buildTeamInviteUrl(env, token) : null,
     token,
     totalMembers: total,
     confirmedMembers: effectiveConfirmed,
@@ -551,7 +563,13 @@ export async function buildSubmissionTeamPayload(env: Env, submission: Submissio
   };
 }
 
+async function requireLegacySubmissionTeam(submissionId: number) {
+  const numbered = await prisma.numberedSubmissionInvite.findUnique({ where: { submissionId }, select: { id: true } });
+  if (numbered) throw new Error("Esta equipa usa vagas numeradas. Gere as vagas pelo fluxo de participação.");
+}
+
 export async function addSubmissionTeamMember(env: Env, submission: SubmissionTeamSource, name: string) {
+  await requireLegacySubmissionTeam(submission.id);
   if (submission.status === "REJECTED") {
     throw new Error("Esta candidatura foi recusada e já não aceita novos membros.");
   }
@@ -622,6 +640,7 @@ export async function removeSubmissionTeamMember(
   submission: SubmissionTeamSource,
   memberId: number,
 ) {
+  await requireLegacySubmissionTeam(submission.id);
   if (submission.status === "REJECTED") {
     throw new Error("Esta candidatura foi recusada e já não aceita alterações de equipa.");
   }
@@ -699,6 +718,7 @@ export async function setSubmissionTeamMemberExpectedStudentNumber(
   memberId: number,
   studentNumber: string,
 ) {
+  await requireLegacySubmissionTeam(submission.id);
   if (submission.status === "REJECTED") {
     throw new Error("Esta candidatura foi recusada e já não aceita confirmação de membros.");
   }
@@ -789,6 +809,7 @@ export async function adminConfirmSubmissionTeamMember(
   submission: SubmissionTeamSource,
   memberId: number,
 ) {
+  await requireLegacySubmissionTeam(submission.id);
   if (submission.status === "REJECTED") {
     throw new Error("Esta candidatura foi recusada e já não aceita confirmação de membros.");
   }
@@ -865,6 +886,7 @@ export async function adminConfirmExternalSubmissionTeamMember(
   memberId: number,
   input: ExternalTeamMemberConfirmationInput,
 ) {
+  await requireLegacySubmissionTeam(submission.id);
   if (submission.status === "REJECTED") {
     throw new Error("Esta candidatura foi recusada e já não aceita confirmação de membros.");
   }
@@ -954,6 +976,7 @@ export async function replaceSubmissionTeamMembers(
   submission: SubmissionTeamSource,
   members: string[],
 ) {
+  await requireLegacySubmissionTeam(submission.id);
   const normalizedMembers = normalizeTeamMembersInput(members);
 
   if (normalizedMembers.length === 0) {

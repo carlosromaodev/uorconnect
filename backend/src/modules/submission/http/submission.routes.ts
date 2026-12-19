@@ -1,3 +1,5 @@
+import { finalizeNumberedDraft, NumberedInviteError, getNumberedDraft } from "./numbered-submission-invite";
+import { numberedSubmissionInviteRoutes, sendNumberedInviteError } from "./numbered-submission-invite.routes";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -119,6 +121,7 @@ const baseSubmissionSchema = z.object({
     message: "Descrição deve ter entre 10 e 500 caracteres."
   }),
   members: teamMembersInputSchema,
+  numberedInviteDraftId: z.string().uuid().optional(),
   leaderName: z.string().trim().min(3).max(120),
   leaderPhone: leaderPhoneSchema,
   leaderEmail: z.string().trim().email().optional(),
@@ -328,6 +331,7 @@ const studentSubmissionReceiptSchema = z.object({
 const submissionTeamMemberSchema = z.object({
   id: z.number(),
   name: z.string(),
+  numberedSlot: z.number().int().positive().optional(),
   confirmed: z.boolean(),
   confirmedAt: z.string().nullable(),
   expectedStudentNumber: z.string().nullable(),
@@ -1242,6 +1246,11 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
     return getSubmissionConfig.execute();
   });
 
+  app.register(numberedSubmissionInviteRoutes, {
+    env, submissionsAreOpen: async () => (await getSubmissionConfig.execute()).isOpen,
+  });
+
+
   app.register(async (protectedApp) => {
     protectedApp.register(authGuard, { env });
 
@@ -1303,6 +1312,24 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         return reply.code(401).send({ message: "Sessão inválida ou expirada. Inicia sessão novamente." });
       }
 
+      // Fail early before moving form uploads. The final transaction checks the deadline again.
+      if (payload.numberedInviteDraftId) {
+        try {
+          const draft = await getNumberedDraft(student.id, payload.numberedInviteDraftId);
+          if (draft.state === "ACTIVE" && draft.submissionId) {
+            const finalProject = await submissionRepo.findOwnedById(draft.submissionId, student.id);
+            if (finalProject) return reply.code(200).send(buildSubmissionCreateResponse(finalProject, config));
+          }
+          if (draft.state !== "PENDING") {
+            return sendNumberedInviteError(reply, new NumberedInviteError(
+              draft.state === "EXPIRED" ? 410 : 409, draft.state === "EXPIRED"
+                ? "A pré-submissão expirou. Cria um novo link para continuar."
+                : "Esta pré-submissão já foi enviada.",
+            ));
+          }
+        } catch (error) { return sendNumberedInviteError(reply, error); }
+      }
+
       let result;
       const storedPaymentProof = await persistMediaValue(env, payload.paymentProof, {
         purpose: "submission-payment-proofs",
@@ -1313,7 +1340,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         maxImageDimension: 1600,
       });
       try {
-        result = await createSubmission.execute({
+        const submissionInput = {
           ...payload,
           paymentProof: storedPaymentProof ?? payload.paymentProof,
           paymentStatus: "PENDING_REVIEW",
@@ -1327,8 +1354,16 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           bannerUrl: storedBannerUrl ?? null,
           studentId: student.id,
           studentNumberSnapshot: student.studentNumber,
-        });
+        };
+        result = payload.numberedInviteDraftId
+          ? await finalizeNumberedDraft({
+              id: payload.numberedInviteDraftId, owner: student,
+              create: (tx, leaderName, members) => new CreateSubmission(new PrismaSubmissionRepository(tx))
+                .execute({ ...submissionInput, leaderName, members }),
+            })
+          : await createSubmission.execute(submissionInput);
       } catch (error) {
+        if (error instanceof NumberedInviteError) return sendNumberedInviteError(reply, error);
         if (!isDuplicateSubmissionError(error)) {
           throw error;
         }
@@ -1351,7 +1386,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           },
         });
 
-        if (existing && isOwnedSubmissionDuplicate(existing, student)) {
+        if (!payload.numberedInviteDraftId && existing && isOwnedSubmissionDuplicate(existing, student)) {
           return reply.code(200).send(buildSubmissionCreateResponse(existing, config));
         }
 
@@ -1777,6 +1812,12 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
       }
 
       const payload = request.body as z.infer<typeof createSubmissionSchema>;
+      if (payload.numberedInviteDraftId) {
+        return reply.code(400).send({ message: "Usa a submissão final para ativar um link de participação." });
+      }
+      if (await prisma.numberedSubmissionInvite.findUnique({ where: { submissionId }, select: { id: true } })) {
+        return reply.code(403).send({ message: "Usa a edição de apresentação para atualizar um projeto com vagas numeradas." });
+      }
       const normalizedMembers = normalizeTeamMembersInput(payload.members);
       const primaryColor = payload.primaryColor ?? DEFAULT_SUBMISSION_PRIMARY_COLOR;
       const secondaryColor = payload.secondaryColor ?? DEFAULT_SUBMISSION_SECONDARY_COLOR;
@@ -2568,7 +2609,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
         }
 
         const member = await prisma.submissionMember.findFirst({
-          where: { id: memberId, submissionId: id },
+          where: { id: memberId, submissionId: id, numberedSlot: null },
           select: { id: true },
         });
 

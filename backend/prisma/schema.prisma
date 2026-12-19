@@ -1346,6 +1346,7 @@ model Submission {
   studentVotes                   StudentVote[]
   studentComments                StudentComment[]
   memberConfirmations            SubmissionMember[]
+  numberedInvite                 NumberedSubmissionInvite?
   exhibitorScoreEvents           ExhibitorScoreEvent[]
   odinProjectPenalties           OdinProjectPenalty[]
 
@@ -1390,6 +1391,7 @@ model SubmissionMember {
   submissionId                     Int
   name                             String
   normalizedName                   String
+  numberedSlot                     Int?
   student                          Student?              @relation(fields: [studentId], references: [id], onDelete: SetNull)
   studentId                        Int?
   expectedStudentNumber            String?
@@ -1408,12 +1410,30 @@ model SubmissionMember {
   exhibitorScoreEvents             ExhibitorScoreEvent[]
 
   @@unique([submissionId, normalizedName])
+  @@unique([submissionId, numberedSlot])
   @@unique([submissionId, studentId])
   @@index([submissionId, confirmedAt])
   @@index([submissionId, expectedStudentNumber])
   @@index([studentId, confirmedAt])
   @@index([studentNumber])
   @@index([isExternal, exceptionApprovedAt])
+}
+
+model NumberedSubmissionInvite {
+  id             String      @id
+  token          String      @unique
+  ownerStudentId Int
+  vacancyCount   Int
+  formJson       String?
+  expiresAt      DateTime
+  activatedAt    DateTime?
+  cancelledAt    DateTime?
+  revision       Int         @default(0)
+  submissionId   Int?        @unique
+  submission     Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdAt      DateTime    @default(now())
+
+  @@index([ownerStudentId, expiresAt])
 }
 
 model SubmissionConfig {
