@@ -32,10 +32,23 @@ import {
 } from "@/lib/api";
 import { readCompressedImageFileAsDataUrl } from "@/lib/project-media";
 import { getSafeRedirectPath } from "@/lib/auth-routing";
+import "./perfil-desktop.css";
 
 type Step = 1 | 2 | 3;
 
 const ease: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+function useProfileMedia(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+  return matches;
+}
 
 const slideVariants = {
   enter: (d: number) => ({ x: d > 0 ? 40 : -40, opacity: 0 }),
@@ -73,7 +86,7 @@ function StepIndicator({ current }: { current: Step }) {
         const done = current > s.n;
         const active = current === s.n;
         return (
-          <div key={s.n} className="flex items-center">
+          <div key={s.n} aria-current={active ? "step" : undefined} className="flex items-center">
             {i > 0 && (
               <div className={`mx-2 hidden h-px w-8 sm:mx-3 sm:block sm:w-12 ${done ? "bg-emerald-400" : "bg-slate-200"}`} />
             )}
@@ -115,6 +128,7 @@ function LivePreviewCard({
   githubUrl,
   facebookUrl,
   websiteUrl,
+  reduceMotion,
   step,
 }: {
   name: string;
@@ -127,6 +141,7 @@ function LivePreviewCard({
   githubUrl: string;
   facebookUrl: string;
   websiteUrl: string;
+  reduceMotion: boolean;
   step: Step;
 }) {
   const initials = name
@@ -144,7 +159,7 @@ function LivePreviewCard({
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       {/* Card header - mimics credential */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-slate-800 to-slate-700 px-5 pb-12 pt-4">
+      <div className="profile-credential relative overflow-hidden bg-gradient-to-r from-slate-800 to-slate-700 px-5 pb-12 pt-4">
         <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/5 blur-xl" />
         <div className="relative flex items-center justify-between">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/70">UOR Connect</p>
@@ -180,7 +195,8 @@ function LivePreviewCard({
           {bio && step >= 2 && (
             <motion.p
               key="bio"
-              initial={{ opacity: 0, height: 0 }}
+              initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.16 }}
               animate={{ opacity: 1, height: "auto", marginTop: 10 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
               className="overflow-hidden text-center text-[11px] leading-[1.6] text-slate-500"
@@ -194,7 +210,8 @@ function LivePreviewCard({
           {socials.length > 0 && step >= 2 && (
             <motion.div
               key="socials"
-              initial={{ opacity: 0, height: 0 }}
+              initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.16 }}
               animate={{ opacity: 1, height: "auto", marginTop: 12 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
               className="flex flex-wrap items-center justify-center gap-1.5 overflow-hidden"
@@ -223,6 +240,11 @@ function LivePreviewCard({
 
 export default function CompletarPerfil() {
   const navigate = useNavigate();
+  const desktop = useProfileMedia("(min-width: 915px)");
+  const reduceMotion = useProfileMedia("(prefers-reduced-motion: reduce)");
+  // Preserve the original mobile slides. Desktop uses a single, short expansion.
+  const mobileSlides = !desktop && !reduceMotion;
+  const focusNextTitle = useRef(false);
   const [searchParams] = useSearchParams();
   const redirectTo = getSafeRedirectPath(searchParams.get("redirect"), "/minha-area");
   const student = getSessionStudent();
@@ -334,6 +356,7 @@ export default function CompletarPerfil() {
   };
 
   const goTo = (target: Step) => {
+    focusNextTitle.current = desktop;
     setDirection(target > step ? 1 : -1);
     setStep(target);
   };
@@ -425,13 +448,13 @@ export default function CompletarPerfil() {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-white">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={mobileSlides ? { opacity: 0, y: 12 } : false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease }}
           className="flex flex-col items-center gap-5 px-6 text-center"
         >
           <motion.div
-            initial={{ scale: 0 }}
+            initial={reduceMotion ? false : { scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.1 }}
           >
@@ -444,7 +467,7 @@ export default function CompletarPerfil() {
             <p className="mt-1 text-sm text-slate-500">Os teus dados foram guardados com sucesso.</p>
           </div>
           <motion.div
-            initial={{ width: 0 }}
+            initial={reduceMotion ? false : { width: 0 }}
             animate={{ width: 120 }}
             transition={{ delay: 0.4, duration: 1, ease: "linear" }}
             className="h-1 rounded-full bg-emerald-500"
@@ -457,10 +480,10 @@ export default function CompletarPerfil() {
 
   /* ── Main form ── */
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-slate-50">
+    <div className="feira-profile flex min-h-[100dvh] flex-col bg-slate-50">
       {/* ── Header ── */}
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
+        <div className="profile-heading mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900">
               <Shield className="h-4 w-4 text-white" />
@@ -475,40 +498,50 @@ export default function CompletarPerfil() {
       </header>
 
       {/* ── Progress bar ── */}
-      <div className="h-1 bg-slate-100">
+      <div className="profile-progress h-1 bg-slate-100">
         <motion.div
           className="h-full bg-slate-900"
           animate={{ width: step === 1 ? "33%" : step === 2 ? "66%" : "100%" }}
-          transition={{ duration: 0.5, ease }}
+          transition={{ duration: reduceMotion ? 0 : desktop ? 0.18 : 0.5, ease }}
         />
       </div>
 
       {/* ── Main ── */}
       <main className="flex flex-1 flex-col items-center px-4 py-6 sm:py-10">
-        <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[1fr_280px]">
+        <div className="profile-grid mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[1fr_280px]">
           {/* Main card */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={mobileSlides ? { opacity: 0, y: 16 } : false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease }}
             className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
           >
             {/* Card header */}
-            <div className="border-b border-slate-100 px-5 py-5 sm:px-7">
+            <div className="profile-title border-b border-slate-100 px-5 py-5 sm:px-7">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={step}
-                  initial={{ opacity: 0, x: 8 }}
+                  initial={mobileSlides ? { opacity: 0, x: 8 } : false}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -8 }}
+                  exit={mobileSlides ? { opacity: 0, x: -8 } : undefined}
                   transition={{ duration: 0.2 }}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-600">
+                    <span className="profile-step-number flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-600">
                       {step}
                     </span>
                     <div>
-                      <h1 className="text-base font-bold text-slate-900">
+                      <h1
+                        className="text-base font-bold text-slate-900"
+                        tabIndex={desktop ? -1 : undefined}
+                        ref={(title) => {
+                          if (title && focusNextTitle.current) {
+                            focusNextTitle.current = false;
+                            title.focus({ preventScroll: true });
+                            title.scrollIntoView({ block: "nearest" });
+                          }
+                        }}
+                      >
                         {step === 1 ? "Quem és tu?" : step === 2 ? "Onde te encontrar" : "Confirmar dados"}
                       </h1>
                       <p className="mt-0.5 text-sm text-slate-500">
@@ -525,7 +558,7 @@ export default function CompletarPerfil() {
             </div>
 
             {/* Steps content */}
-            <div className="relative min-h-[340px] p-5 sm:min-h-[380px] sm:p-7">
+            <div className="profile-content relative min-h-[340px] p-5 sm:min-h-[380px] sm:p-7">
               <AnimatePresence mode="wait" custom={direction}>
                 {/* ════════ STEP 1 ════════ */}
                 {step === 1 && (
@@ -533,13 +566,13 @@ export default function CompletarPerfil() {
                     key="s1"
                     custom={direction}
                     variants={slideVariants}
-                    initial="enter"
+                    initial={mobileSlides ? "enter" : false}
                     animate="center"
-                    exit="exit"
+                    exit={mobileSlides ? "exit" : undefined}
                     transition={{ duration: 0.25, ease }}
                   >
-                    <motion.div className="space-y-6" initial="hidden" animate="visible">
-                      <motion.div custom={0} variants={fadeUp} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <motion.div className="profile-step space-y-6" initial={mobileSlides ? "hidden" : false} animate="visible">
+                      <motion.div custom={0} variants={fadeUp} className="profile-note rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Finalidade dos dados</p>
                         <p className="mt-1 text-xs leading-5 text-slate-500">
                           Nome identifica a tua conta e documentos; fotografia só entra em credenciais se autorizares.
@@ -638,7 +671,7 @@ export default function CompletarPerfil() {
                       </motion.div>
 
                       {/* Student info (read-only) */}
-                      {(student?.studentNumber || student?.course) && (
+                      {!desktop && (student?.studentNumber || student?.course) && (
                         <motion.div custom={2} variants={fadeUp}>
                           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                             <p className="mb-2 text-xs font-semibold text-slate-400">Dados académicos (sistema)</p>
@@ -681,13 +714,13 @@ export default function CompletarPerfil() {
                     key="s2"
                     custom={direction}
                     variants={slideVariants}
-                    initial="enter"
+                    initial={mobileSlides ? "enter" : false}
                     animate="center"
-                    exit="exit"
+                    exit={mobileSlides ? "exit" : undefined}
                     transition={{ duration: 0.25, ease }}
                   >
-                    <motion.div className="space-y-6" initial="hidden" animate="visible">
-                      <motion.div custom={0} variants={fadeUp} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <motion.div className="profile-step space-y-6" initial={mobileSlides ? "hidden" : false} animate="visible">
+                      <motion.div custom={0} variants={fadeUp} className="profile-note rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Finalidade dos dados</p>
                         <p className="mt-1 text-xs leading-5 text-slate-500">
                           Bio e redes são opcionais e servem para perfil público/networking apenas com consentimento.
@@ -779,14 +812,14 @@ export default function CompletarPerfil() {
                     key="s3"
                     custom={direction}
                     variants={slideVariants}
-                    initial="enter"
+                    initial={mobileSlides ? "enter" : false}
                     animate="center"
-                    exit="exit"
+                    exit={mobileSlides ? "exit" : undefined}
                     transition={{ duration: 0.25, ease }}
                   >
-                    <motion.div className="space-y-6" initial="hidden" animate="visible">
+                    <motion.div className="profile-step space-y-6" initial={mobileSlides ? "hidden" : false} animate="visible">
                       {/* Review credential card */}
-                      <motion.div custom={0} variants={fadeUp} className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
+                      <motion.div custom={0} variants={fadeUp} className="profile-review overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
                         <div className="relative overflow-hidden bg-gradient-to-r from-slate-800 to-slate-700 px-5 py-4">
                           <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/5 blur-xl" />
                           <div className="relative flex items-center justify-between">
@@ -928,6 +961,7 @@ export default function CompletarPerfil() {
                 githubUrl={githubUrl}
                 facebookUrl={facebookUrl}
                 websiteUrl={websiteUrl}
+                reduceMotion={reduceMotion}
                 step={step}
               />
 
@@ -949,7 +983,7 @@ export default function CompletarPerfil() {
                 <div className="mt-3 space-y-2">
                   {[
                     { label: "Nome", done: name.trim().length >= 2 },
-                    { label: "Fotografia", done: photoUrl.length > 0 },
+                    { label: "Fotografia", done: photoUrl.length > 0, optional: true },
                     { label: "Bio", done: bio.trim().length > 0, optional: true },
                     { label: "Redes sociais", done: filledSocials.length > 0, optional: true },
                   ].map((f) => (

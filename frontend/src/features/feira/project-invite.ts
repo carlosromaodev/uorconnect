@@ -20,3 +20,15 @@ export function projectInviteLink(url: string | null, origin: string, memberId?:
     return null;
   }
 }
+
+/** Deliberately separate from legacy team links: no per-member selector or query. */
+export function numberedProjectInviteLink(url: string | null, origin: string) {
+  if (!url) return null;
+  try {
+    const pathname = new URL(url, origin).pathname;
+    return /^\/equipa\/vagas\/[a-z\d_-]{32,100}\/?$/i.test(pathname)
+      ? new URL(pathname, origin).href : null;
+  } catch {
+    return null;
+  }
+}

@@ -22,9 +22,13 @@ describe("submission open state contract", () => {
 
     expect(source).toContain("if (!config.isOpen && !isEditMode)");
     expect(source).toContain("disabled={!config.isOpen && !isEditMode}");
-    expect(source).toContain(
-      "disabled={saving || proofReading || editingLocked || (!config.isOpen && !isEditMode)}",
-    );
+    const submitGuard = source.match(/type="submit"\s+disabled=\{([^}]+)\}/)?.[1] ?? "";
+    for (const guard of [
+      "saving", "proofReading", "editingLocked", "numberedDraft.recovering",
+      "Boolean(numberedDraft.recoveryError)", "(!config.isOpen && !isEditMode)",
+    ]) {
+      expect(submitGuard).toContain(guard);
+    }
     expect(source).toContain("As candidaturas estão fechadas neste momento.");
   });
 

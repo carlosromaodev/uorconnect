@@ -35,6 +35,7 @@ const Login = lazy(() => import("./pages/Login"));
 const SaasShowcase = lazy(() => import("./pages/SaasShowcase"));
 const PublicValidation = lazy(() => import("./pages/PublicValidation"));
 const TeamInvitation = lazy(() => import("./pages/TeamInvitation"));
+const NumberedTeamInvitation = lazy(() => import("./pages/NumberedTeamInvitation"));
 const TeamCredentialInvitation = lazy(() => import("./features/nucleus/NucleusInvitation"));
 const TeamMemberProfile = lazy(() => import("./pages/TeamMemberProfile"));
 const ProductGateway = lazy(() => import("./pages/ProductGateway"));
@@ -55,6 +56,8 @@ function RouteFallback() {
 }
 
 function AnalyticsShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/equipa/vagas/")) return <>{children}</>;
   return (
     <Suspense fallback={<>{children}</>}>
       <LazyAnalyticsProvider>{children}</LazyAnalyticsProvider>
@@ -158,6 +161,7 @@ const AppContent = () => {
                   <Route path="/minha-area" element={<Inscricoes />} />
                   <Route path="/minha-area/projetos/:projectId" element={<Inscricoes />} />
                   <Route path="/submissoes/:id" element={<SubmissionReceipt />} />
+                  <Route path="/equipa/vagas/:token" element={<NumberedTeamInvitation />} />
                   <Route path="/equipa/:token" element={<TeamInvitation />} />
                   <Route path="/completar-perfil" element={<CompletarPerfil />} />
                 </Route>

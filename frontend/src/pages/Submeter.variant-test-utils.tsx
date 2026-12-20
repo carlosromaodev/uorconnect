@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { StudentProfile, SubmissionConfig } from "@/lib/api";
 import type { SubmissionKind } from "./submission-form.validation";
 
-export const mockNavigate = vi.fn();
 export const toastError = vi.fn();
 export const toastSuccess = vi.fn();
 export const toastInfo = vi.fn();
@@ -13,6 +12,9 @@ export const mockSyncStudentProfileIfNeeded = vi.fn();
 export const apiMocks = {
   auth: {
     me: vi.fn(),
+  },
+  media: {
+    uploadDataUrl: vi.fn(),
   },
   submissions: {
     config: vi.fn(),
@@ -51,14 +53,6 @@ vi.mock("@/lib/auth-routing", () => ({
   redirectToStudentLogin: vi.fn(),
 }));
 
-vi.mock("react-router-dom", async () => {
-  const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
-  return {
-    ...actual,
-    useNavigate: () => mockNavigate,
-  };
-});
-
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
 
@@ -69,6 +63,10 @@ vi.mock("@/lib/api", async () => {
       auth: {
         ...actual.api.auth,
         me: apiMocks.auth.me,
+      },
+      media: {
+        ...actual.api.media,
+        uploadDataUrl: apiMocks.media.uploadDataUrl,
       },
       submissions: {
         ...actual.api.submissions,
@@ -89,10 +87,11 @@ const { default: Submeter } = await import("./Submeter");
 const defaultConfig: SubmissionConfig = {
   key: "default",
   isOpen: true,
-  iban: "AO006 0055 0000 3295 0561 10379",
-  accountName: "Universidade Óscar Ribas",
-  paymentAmount: "3.500 Kz",
-  paymentInstructions: "Confirma a transferência antes de finalizar a candidatura.",
+  paymentRequired: false,
+  iban: "",
+  accountName: "",
+  paymentAmount: "",
+  paymentInstructions: null,
   projectCommunityUrl: null,
   businessCommunityUrl: null,
   productCommunityUrl: null,
@@ -114,24 +113,13 @@ const baseStudent: StudentProfile = {
   updatedAt: new Date().toISOString(),
 };
 
-class MockFileReader {
-  result: string | ArrayBuffer | null = null;
-  onload: ((event: ProgressEvent<FileReader>) => void) | null = null;
-  onerror: (() => void) | null = null;
-
-  readAsDataURL() {
-    this.result = "data:application/pdf;base64,ZmFrZQ==";
-    this.onload?.({ target: this } as ProgressEvent<FileReader>);
-  }
-}
-
 export function resetSubmissionMocks() {
-  mockNavigate.mockReset();
   toastError.mockReset();
   toastSuccess.mockReset();
   toastInfo.mockReset();
   mockSyncStudentProfileIfNeeded.mockReset();
   apiMocks.auth.me.mockReset();
+  apiMocks.media.uploadDataUrl.mockReset().mockResolvedValue({ url: "/media/files/proof.pdf" });
   apiMocks.submissions.config.mockReset();
   apiMocks.submissions.create.mockReset();
   apiMocks.submissions.updateOwn.mockReset();
@@ -187,11 +175,6 @@ export function resetSubmissionMocks() {
   });
   apiMocks.submissions.receipt.mockResolvedValue(null);
   mockSyncStudentProfileIfNeeded.mockResolvedValue(baseStudent);
-
-  Object.defineProperty(window, "FileReader", {
-    writable: true,
-    value: MockFileReader,
-  });
 }
 
 function variantCardName(kind: SubmissionKind) {
@@ -200,19 +183,30 @@ function variantCardName(kind: SubmissionKind) {
   return /Expor Projeto/i;
 }
 
+function CurrentPath() {
+  const { pathname, search, hash } = useLocation();
+  return <span hidden data-testid="current-path">{pathname}{search}{hash}</span>;
+}
+
 export async function renderSubmissionVariant(kind: SubmissionKind) {
   render(
-    <MemoryRouter initialEntries={["/submeter"]}>
+    <MemoryRouter initialEntries={["/inscricao"]}>
+      <CurrentPath />
       <Routes>
+        <Route path="/inscricao" element={<Submeter />} />
         <Route path="/submeter" element={<Submeter />} />
+        <Route path="/submissoes/:id" element={<h1>Recibo</h1>} />
       </Routes>
     </MemoryRouter>,
   );
 
   const card = await screen.findByRole("button", { name: variantCardName(kind) });
+  expect(apiMocks.auth.me).not.toHaveBeenCalled();
   fireEvent.click(card);
 
-  await screen.findByLabelText("Nome completo");
+  await screen.findByLabelText("Nome completo", {}, { timeout: 3000 });
+  expect(screen.getByTestId("current-path").textContent).toBe(`/submeter?tipo=${kind}`);
+  expect(apiMocks.auth.me).toHaveBeenCalledTimes(1);
 }
 
 export async function chooseSelectOption(placeholder: RegExp | string, optionText: string) {
@@ -256,18 +250,21 @@ export async function uploadPaymentProof() {
 }
 
 export function addMember(member = "Maria Silva") {
-  fireEvent.change(screen.getByPlaceholderText("Adicionar membro"), {
+  fireEvent.change(screen.getByLabelText("Nome do membro a adicionar"), {
     target: { value: member },
   });
   fireEvent.click(screen.getByRole("button", { name: /^Adicionar$/i }));
 }
 
 export async function fillCommonValidSubmissionFields(kind: SubmissionKind) {
-  fireEvent.change(screen.getByLabelText("Nome da candidatura"), { target: { value: "Projeto Alpha" } });
-  fireEvent.blur(screen.getByLabelText("Nome da candidatura"));
+  const variant = { projeto: "projecto", negocio: "negócio", produto: "produto" }[kind];
+  const name = screen.getByLabelText(`Nome do ${variant}`);
+  fireEvent.change(name, { target: { value: "Projeto Alpha" } });
+  fireEvent.blur(name);
 
-  fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "" } });
-  fireEvent.blur(screen.getByLabelText("Descrição"));
+  const description = screen.getByLabelText(`Descrição do ${variant}`);
+  fireEvent.change(description, { target: { value: "" } });
+  fireEvent.blur(description);
 
   if (kind === "projeto") {
     await chooseSelectOption(/Área principal/i, "Tecnologia");
@@ -293,11 +290,6 @@ export async function fillCommonValidSubmissionFields(kind: SubmissionKind) {
   }
 
   addMember();
-  await uploadPaymentProof();
-
-  const paymentConfirmed = screen.getByRole("checkbox", { name: /Confirmo que já fiz a transferência/i });
-  fireEvent.click(paymentConfirmed);
-  await waitFor(() => expect(paymentConfirmed).toHaveAttribute("data-state", "checked"));
 
   const agreeRules = screen.getByRole("checkbox", { name: /Li as regras da exposição/i });
   fireEvent.click(agreeRules);
@@ -309,19 +301,23 @@ export function submitSubmissionForm() {
 }
 
 export function expectInitialNeutralState() {
+  expect(screen.getByText("Gratuita")).toBeVisible();
+  expect(screen.queryByLabelText("Comprovativo de pagamento")).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: /Confirmo que já fiz a transferência/i })).not.toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Submeter e abrir recibo/i })).toBeVisible();
   expect(screen.queryByLabelText(VALID_FIELD_ARIA_LABEL)).not.toBeInTheDocument();
 }
 
 export function expectValidationBanner() {
+  expect(apiMocks.submissions.create).not.toHaveBeenCalled();
   expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Revê os campos destacados/i));
 }
 
 export function expectSuccessfulSubmission() {
   return waitFor(() => {
     expect(apiMocks.submissions.create).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith("/submissoes/501");
+    expect(screen.getByTestId("current-path").textContent).toBe("/submissoes/501");
   });
 }
 
