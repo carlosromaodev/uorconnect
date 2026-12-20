@@ -1,83 +1,33 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-const provider = {
-  provider: "secretaria",
-  status: "connected",
-  connected: true,
-  credentialStored: true,
-  actionRequired: "none",
-  retryable: false,
-  lastAuthenticatedAt: "2026-07-26T08:00:00.000Z",
-  lastSuccessfulSyncAt: "2026-07-26T08:00:00.000Z",
-};
+test("mantém acessível o login activo da UÓR", async ({ page }) => {
+  await page.goto("/login");
+  const number = page.getByLabel("Número de estudante", { exact: true });
+  const password = page.getByLabel("Palavra-passe", { exact: true });
 
-async function mockStudentDashboard(page: Page) {
-  await page.route("**/api/v1/student/session", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        data: { active: true, profileId: "profile-opaque", institutionCode: "uor", providers: [provider] },
-      }),
-    });
-  });
-  await page.route("**/api/v1/student/today", async (route) => {
-    const provenance = {
-      source: "secretaria_uor",
-      observedAt: "2026-07-26T08:00:00.000Z",
-      coverage: "exact",
-      stale: false,
-    };
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        data: {
-          identity: {
-            institutionCode: "uor",
-            studentNumber: "20240000",
-            displayName: "Ana Estudante",
-            course: "Engenharia Informática",
-            classCode: "EI-4",
-            academicYear: "2025/2026",
-            academicPeriod: "2.º semestre",
-            provenance,
-          },
-          priorities: [],
-          academic: { enrollments: 6, grades: 5, exams: 2, attendance: 10, provenance },
-          learning: { courses: 6, materials: 12, provenance: { ...provenance, source: "moodle" } },
-          finance: { charges: 2, references: 1, payments: 8, receipts: 8, provenance },
-          agenda: { officialExams: 2, moodleDeadlines: null, provenance },
-          providers: [provider],
-        },
-      }),
-    });
-  });
-}
+  await expect(number).toBeVisible();
+  await expect(password).toBeVisible();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "Entrar com UOR", exact: true })).toBeVisible();
 
-test("presents a dedicated and accessible student login", async ({ page }) => {
-  await page.goto("/estudante-login");
-
-  await expect(page.getByRole("heading", { name: "Entra como estudante" })).toBeVisible();
-  await expect(page.getByLabel("Número de estudante")).toBeVisible();
-  await expect(page.getByLabel("Palavra-passe da Secretaria")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Entrar na UOR Estudante" })).toBeVisible();
-  await expect(page.locator("nav").filter({ hasText: "Agenda" })).toHaveCount(0);
-
-  await page.getByLabel("Número de estudante").focus();
-  await expect(page.getByLabel("Número de estudante")).toBeFocused();
+  await number.focus();
+  await expect(number).toBeFocused();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test("renders the private dashboard in the own product shell", async ({ page }) => {
-  await mockStudentDashboard(page);
-  await page.goto("/estudante");
+test("mantém a área académica desactivada sem consultar dados privados", async ({ page }) => {
+  const privateRequests: string[] = [];
+  await page.route("**/api/v1/student/**", async (route) => {
+    privateRequests.push(new URL(route.request().url()).pathname);
+    await route.abort();
+  });
 
-  await expect(page.getByRole("heading", { name: "Olá, Ana." })).toBeVisible();
-  await expect(page.getByText("Secretaria e Moodle, sem botão para atualizar.")).toBeVisible();
-  await expect(page.locator('nav[aria-label*="UOR Estudante"]:visible')).toHaveCount(1);
-
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  for (const removedPath of ["/estudante-login", "/estudante", "/estudante/agenda"]) {
+    await page.goto(removedPath);
+    await expect(page.getByRole("heading", { name: "404", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Return to Home" })).toHaveAttribute("href", "/");
+    await expect(page.getByLabel("Palavra-passe da Secretaria")).toHaveCount(0);
+  }
+  expect(privateRequests).toEqual([]);
 });
