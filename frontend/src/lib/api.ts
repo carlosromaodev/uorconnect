@@ -595,6 +595,7 @@ export interface StudentOwnedSubmissionListItem {
 }
 
 export interface SubmissionTeamMember {
+  numberedSlot?: number | null;
   id: number;
   name: string;
   confirmed: boolean;
@@ -4444,6 +4445,28 @@ export const api = {
   },
 
   submissions: {
+    createNumberedInviteDraft: (data: { draftId: string; vacancyCount: number; form?: NumberedInviteDraftForm }) =>
+      request<NumberedInviteDraft>("/submissions/numbered-invite-drafts", { method: "POST", body: JSON.stringify(data), referrerPolicy: "no-referrer" }),
+    getNumberedInviteDraft: (id: string) =>
+      request<NumberedInviteDraft>("/submissions/numbered-invite-drafts/" + encodeURIComponent(id), { cache: "no-store", referrerPolicy: "no-referrer" }),
+    updateNumberedInviteDraft: (id: string, data: { vacancyCount?: number; form?: NumberedInviteDraftForm }) =>
+      request<NumberedInviteDraft>("/submissions/numbered-invite-drafts/" + encodeURIComponent(id), {
+        method: "PATCH", body: JSON.stringify(data), referrerPolicy: "no-referrer",
+      }),
+    cancelNumberedInviteDraft: (id: string) =>
+      request<void>("/submissions/numbered-invite-drafts/" + encodeURIComponent(id), { method: "DELETE", referrerPolicy: "no-referrer" }),
+    getNumberedInvitationStatus: (token: string) =>
+      request<{ state: NumberedInvitationStatus }>("/submissions/numbered-invitations/" + encodeURIComponent(token), { cache: "no-store", referrerPolicy: "no-referrer" }),
+    getNumberedInvitationVacancies: (token: string) =>
+      request<NumberedInvitationVacancies>("/submissions/numbered-invitations/" + encodeURIComponent(token) + "/vacancies", {
+        cache: "no-store", referrerPolicy: "no-referrer",
+      }),
+    confirmNumberedInvitationSlot: (token: string, number: number) =>
+      request<{ number: number; name: string; confirmed: true }>("/submissions/numbered-invitations/" + encodeURIComponent(token) + "/confirm", {
+        method: "POST", body: JSON.stringify({ number }), referrerPolicy: "no-referrer",
+      }),
+    reopenNumberedInvitationSlot: (id: number, number: number) =>
+      request<SubmissionTeamPayload>("/submissions/" + id + "/team/numbered-vacancies/" + number + "/reopen", { method: "POST" }),
     config: () => request<SubmissionConfig>("/submissions/config"),
     updateConfig: (
       data: Omit<SubmissionConfig, "key" | "createdAt" | "updatedAt">,
@@ -5962,7 +5985,38 @@ export const api = {
   },
 };
 
+
+export type NumberedInvitationStatus = "PENDING" | "ACTIVE" | "EXPIRED";
+export type NumberedInviteDraftForm = {
+  name?: string;
+  description?: string;
+  type?: "PROJECT" | "BUSINESS" | "PRODUCT";
+  area?: string;
+  course?: string;
+  stage?: string;
+  category?: string;
+  productType?: string;
+  observations?: string;
+  needs?: string[];
+};
+export interface NumberedInviteDraft {
+  draftId: string;
+  vacancyCount: number;
+  expiresAt: string;
+  invitePath: string;
+  state: NumberedInvitationStatus;
+  submissionId: number | null;
+  form: NumberedInviteDraftForm | null;
+}
+export interface NumberedInvitationVacancies {
+  state: "ACTIVE";
+  projectName: string;
+  isResponsible: boolean;
+  slots: Array<{ number: number; available: boolean; isYours: boolean }>;
+}
+
 export interface CreateSubmissionInput {
+  numberedInviteDraftId?: string;
   name: string;
   description: string;
   members: string[] | string;

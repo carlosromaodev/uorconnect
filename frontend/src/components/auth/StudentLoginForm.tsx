@@ -64,6 +64,7 @@ export function StudentLoginForm({
   submitLabel = "Entrar",
   compact = false,
   secretaryOnly = false,
+  standardAppearance = false,
 }: {
   onSuccess?: (student?: StudentProfile | null) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -72,7 +73,9 @@ export function StudentLoginForm({
   mode?: "portal";
   allowConventional?: boolean;
   secretaryOnly?: boolean;
+  standardAppearance?: boolean;
 }) {
+  const usesNucleusAppearance = secretaryOnly && !standardAppearance;
   const formId = useId();
   const [loginMode, setLoginMode] = useState<"uor" | "isptec">("uor");
   const [identifierType, setIdentifierType] = useState<"studentNumber" | "username">("studentNumber");
@@ -149,8 +152,8 @@ export function StudentLoginForm({
 
   return (
     <form onSubmit={handleLogin} aria-busy={loading}
-      data-nucleus-auth-state={secretaryOnly ? loading ? "B04" : error ? "B05" : identifierType === "username" ? "B06" : "B03" : undefined}
-      className={secretaryOnly ? "nucleus-login-form" : compact ? "space-y-4" : "space-y-5"}>
+      data-nucleus-auth-state={usesNucleusAppearance ? loading ? "B04" : error ? "B05" : identifierType === "username" ? "B06" : "B03" : undefined}
+      className={usesNucleusAppearance ? "nucleus-login-form" : compact ? "space-y-4" : "space-y-5"}>
       {!secretaryOnly && <>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {(["uor", "isptec"] as const).map((provider) => {
@@ -199,7 +202,7 @@ export function StudentLoginForm({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className={secretaryOnly ? "nucleus-shake overflow-hidden" : "overflow-hidden"}
+            className={usesNucleusAppearance ? "nucleus-shake overflow-hidden" : "overflow-hidden"}
             role="alert"
           >
             <div className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/[0.06] p-3.5">
@@ -210,17 +213,17 @@ export function StudentLoginForm({
         )}
       </AnimatePresence>
 
-      <div className={secretaryOnly ? "nucleus-login-card" : compact ? "space-y-4" : "space-y-5"}>
+      <div className={usesNucleusAppearance ? "nucleus-login-card" : compact ? "space-y-4" : "space-y-5"}>
       {secretaryOnly && <div className="nucleus-provider">
         <span className="nucleus-symbol"><Landmark size={19} /></span>
         <div><strong>Secretaria · UOR</strong><p>Universidade Óscar Ribas</p></div>
       </div>}
       <div className="space-y-2">
         {loginMode === "uor" ? (
-          <div className={secretaryOnly ? "nucleus-login-tabs" : "grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1"} role="group" aria-label="Dados de acesso">
+          <div className={usesNucleusAppearance ? "nucleus-login-tabs" : "grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1"} role="group" aria-label="Dados de acesso">
             {([
-              ["studentNumber", secretaryOnly ? "Número de estudante" : "Número"],
-              ["username", secretaryOnly ? "Nome de utilizador" : "Nome"],
+              ["studentNumber", usesNucleusAppearance ? "Número de estudante" : "Número"],
+              ["username", usesNucleusAppearance ? "Nome de utilizador" : "Nome"],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
@@ -248,8 +251,8 @@ export function StudentLoginForm({
         <label htmlFor={`${formId}-identifier`} className="text-xs font-semibold text-muted-foreground">
           {identifierType === "username" && loginMode === "uor" ? "Nome de utilizador" : "Número de estudante"}
         </label>
-        <div className={secretaryOnly && identifierType === "studentNumber" ? "nucleus-number-field" : undefined}>
-        {secretaryOnly && identifierType === "studentNumber" && <span aria-hidden="true">UOR</span>}
+        <div className={usesNucleusAppearance && identifierType === "studentNumber" ? "nucleus-number-field" : undefined}>
+        {usesNucleusAppearance && identifierType === "studentNumber" && <span aria-hidden="true">UOR</span>}
         <Input
           id={`${formId}-identifier`}
           type="text"
@@ -259,8 +262,8 @@ export function StudentLoginForm({
           inputMode={identifierType === "username" && loginMode === "uor" ? "text" : "numeric"}
           placeholder={
             identifierType === "username" && loginMode === "uor"
-              ? secretaryOnly ? "nome.apelido" : "Ex: petrucadas"
-              : loginMode === "isptec" ? "Ex: 20200227" : secretaryOnly ? "20240000" : "Ex: 20243454"
+              ? usesNucleusAppearance ? "nome.apelido" : "Ex: petrucadas"
+              : loginMode === "isptec" ? "Ex: 20200227" : usesNucleusAppearance ? "20240000" : "Ex: 20243454"
           }
           value={studentNumber}
           maxLength={identifierType === "username" ? 40 : 12}
@@ -301,7 +304,7 @@ export function StudentLoginForm({
             required
             disabled={loading}
             autoComplete="current-password"
-            placeholder={secretaryOnly ? "A sua palavra-passe" : "Usa a tua palavra-passe habitual"}
+            placeholder={usesNucleusAppearance ? "A sua palavra-passe" : "Usa a tua palavra-passe habitual"}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
@@ -338,21 +341,21 @@ export function StudentLoginForm({
       </div>
       </div>
 
-      {secretaryOnly && <p className="nucleus-muted text-xs">Esqueceu-se da palavra-passe? Peça-a na Secretaria.</p>}
+      {usesNucleusAppearance && <p className="nucleus-muted text-xs">Esqueceu-se da palavra-passe? Peça-a na Secretaria.</p>}
 
       <Button
         type="submit"
-        className={secretaryOnly ? "nucleus-button nucleus-primary-action" : "h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-none transition-all hover:bg-primary/90"}
+        className={usesNucleusAppearance ? "nucleus-button nucleus-primary-action" : "h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-none transition-all hover:bg-primary/90"}
         disabled={loading}
       >
-        {loading && secretaryOnly ? (
+        {loading && usesNucleusAppearance ? (
           <>A ler os dados da Secretaria <span className="nucleus-action-icon"><span className="nucleus-spinner" /></span></>
         ) : loading ? (
           <span className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
             A extrair dados...
           </span>
-        ) : secretaryOnly ? (
+        ) : usesNucleusAppearance ? (
           <>{verified ? "A verificar…" : academicSubmitLabel}<span className={`nucleus-action-icon${verified ? " nucleus-action-shift" : ""}`}><ArrowRight size={17} /></span></>
         ) : (
           <span className="flex items-center gap-2">

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import "./memorial.css";
 import type { Memorial, MemorialCount, MemorialPhoto, MemorialProject, MemorialSexSplit } from "./memorial-types";
 import { coverOf, fmt, momentLabel, photosOf, share, sized, useMemorial, type PhotoSize } from "./memorial-data";
@@ -61,6 +63,7 @@ export default function MemorialApp() {
   const { pathname } = useLocation();
   const screen = screenOf(pathname);
   const query = useMemorial();
+  const desktop = useDesktopMemorial();
 
   useEffect(() => {
     const previous = document.title;
@@ -86,38 +89,39 @@ export default function MemorialApp() {
     const memorial = query.data;
     body = (
       <>
-        {screen === "intro" && <><DesktopMemorialIntro memorial={memorial} /><IntroScreen memorial={memorial} /></>}
+        {desktop && <DesktopHeader screen={screen} />}
+        {screen === "intro" && (desktop ? <DesktopMemorialIntro memorial={memorial} /> : <IntroScreen memorial={memorial} />)}
         {screen === "home" && <HomeScreen memorial={memorial} />}
-        {screen === "deck" && <DeckScreen memorial={memorial} />}
+        {screen === "deck" && <DeckScreen memorial={memorial} desktop={desktop} />}
         {screen === "list" && <ListScreen memorial={memorial} />}
         {screen === "detail" && <DetailScreen memorial={memorial} />}
         {screen === "numbers" && <NumbersScreen memorial={memorial} />}
         {screen === "awards" && <AwardsScreen memorial={memorial} />}
-        {screen === "gallery" && <GalleryScreen memorial={memorial} />}
-        {screen !== "intro" && screen !== "detail" ? <TabBar screen={screen} /> : null}
+        {screen === "gallery" && <GalleryScreen memorial={memorial} desktop={desktop} />}
+        {!desktop && screen !== "intro" && screen !== "detail" ? <TabBar screen={screen} /> : null}
       </>
     );
   }
 
-  const tone = query.data ? (DARK.includes(screen) ? "dark" : "light") : "dark";
-  return <div className="memorial-shell" data-tone={tone}>{body}</div>;
+  const dark = !query.data || (DARK.includes(screen) && !(desktop && screen === "intro"));
+  return <div className="memorial-shell" data-tone={dark ? "dark" : "light"} data-screen={screen}>{body}</div>;
 }
 
 /* ---------- Shared pieces ---------- */
 
-function TabBar({ screen }: { screen: Screen }) {
+function TabBar({ screen, desktop = false }: { screen: Screen; desktop?: boolean }) {
   const tabs = [
-    { to: "/inicio", label: "Início", Icon: IconHome, active: screen === "home" },
-    { to: "/projetos", label: "Projetos", Icon: IconGrid, active: screen === "deck" || screen === "list" },
+    { to: desktop ? "/" : "/inicio", label: "Início", Icon: IconHome, active: screen === "home" || screen === "intro" },
+    { to: "/projetos", label: desktop ? "Projectos" : "Projetos", Icon: IconGrid, active: ["deck", "list", "detail"].includes(screen) },
     { to: "/numeros", label: "Números", Icon: IconBars, active: screen === "numbers" },
     { to: "/premios", label: "Prémios", Icon: IconTrophy, active: screen === "awards" },
     { to: "/galeria", label: "Galeria", Icon: IconImage, active: screen === "gallery" },
   ];
   return (
-    <nav className={`m-tabbar${DARK.includes(screen) ? " is-dark" : ""}`} aria-label="Memorial">
+    <nav className={desktop ? "m-desk-tabs" : `m-tabbar${DARK.includes(screen) ? " is-dark" : ""}`} aria-label="Memorial">
       {tabs.map(({ to, label, Icon, active }) => (
         <Link key={to} to={to} aria-current={active ? "page" : undefined} aria-label={label}>
-          <Icon color={active ? "#fff" : "#ffffffa6"} /><span>{label}</span>
+          <Icon color={desktop ? "currentColor" : active ? "#fff" : "#ffffffa6"} /><span>{label}</span>
         </Link>
       ))}
     </nav>
@@ -232,83 +236,167 @@ function useKeys(handlers: Record<string, () => void>, enabled = true) {
   }, [enabled]);
 }
 
+// The viewer, project and filter overlays share the same keyboard behaviour.
+function useDialogFocus(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog || !window.matchMedia(DESKTOP_QUERY).matches) return;
+    const trigger = document.activeElement;
+    const controls = () => dialog.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input");
+    (dialog.querySelector("input") ?? controls()[0])?.focus({ preventScroll: true });
+    const loop = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = controls();
+      const first = items[0], last = items[items.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    };
+    dialog.addEventListener("keydown", loop);
+    return () => {
+      dialog.removeEventListener("keydown", loop);
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
+    };
+  }, [open]);
+  return ref;
+}
+
 /* ---------- M01 Intro ---------- */
 
+const DESKTOP_QUERY = "(min-width: 1024px)";
 const INTRO_WALL = ["f04", "f02", "f07", "f08", "f23", "f19", "f09", "f13", "f21", "f27", "f29", "f16", "f20", "f05", "f24", "f18", "f06", "f03"];
 
-/** The desktop landing opens the Memorial. The existing mobile cover stays unchanged. */
-function DesktopMemorialIntro({ memorial }: { memorial: Memorial }) {
-  const photos = ["f04", "f23", "f09"].flatMap((key) => {
-    const match = memorial.photos.find((photo) => photo.key === key);
-    return match ? [match] : [];
-  });
-  const cover = photos[0] ?? memorial.photos[0];
-  const sections = [
-    { to: "/projetos", title: "Projectos", detail: "Conhece os trabalhos e as equipas.", Icon: IconGrid },
-    { to: "/galeria", title: "Galeria", detail: "Revisita os momentos em fotografia.", Icon: IconImage },
-    { to: "/premios", title: "Prémios", detail: "Vê os projectos distinguidos.", Icon: IconTrophy },
-    { to: "/numeros", title: "Em números", detail: "Consulta os dados guardados.", Icon: IconBars },
-  ];
+// Use the same archive and registration links on both covers. Only mount
+// the visible cover so phones don't fetch the large desktop photographs.
+function useDesktopMemorial() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(DESKTOP_QUERY);
+    const check = () => setDesktop(query.matches);
+    check();
+    query.addEventListener("change", check);
+    return () => query.removeEventListener("change", check);
+  }, []);
+  return desktop;
+}
+
+function DesktopHeader({ screen }: { screen: Screen }) {
+  const dark = screen === "deck" || screen === "gallery";
+  return (
+    <header className="m-desk-nav">
+      <Link to="/" aria-label="Início do Memorial"><img src={dark ? "/memorial/logo-white.svg" : "/memorial/logo.svg"} alt="UÓR Connect" /></Link>
+      <TabBar screen={screen} desktop />
+      <div className="m-desk-access">
+        {screen !== "intro" && <Link to={ADMIN_HREF} aria-label="Entrar na administração" title="Entrar na administração"><IconLock /></Link>}
+        <Link to="/minha-area">Minha área</Link>
+        <Link className="m-desk-action" to="/inscricao">Inscrição na feira <IconArrowRight /></Link>
+      </div>
+    </header>
+  );
+}
+
+function MemorialAlbum({ memorial }: { memorial: Memorial }) {
+  const [selection, setSelected] = useState<number | null>(null);
+  const selected = selection ?? 0;
+  const selectedLink = useRef<HTMLAnchorElement>(null);
+  const focusAfterExpand = useRef(false);
+  useEffect(() => {
+    if (focusAfterExpand.current) selectedLink.current?.focus({ preventScroll: true });
+    focusAfterExpand.current = false;
+  }, [selected]);
+  const show = (index: number) => {
+    focusAfterExpand.current = true;
+    setSelected(index);
+  };
+  const photos = ["f20", "f14", "f26"].map(key => memorial.photos.find(photo => photo.key === key))
+    .filter((photo): photo is MemorialPhoto => Boolean(photo));
+  if (!photos.length) return null;
 
   return (
-    <div className="m-desk-home">
-      <header className="m-desk-header">
-        <div className="m-desk-wrap m-desk-nav">
-          <Link className="m-desk-brand" to="/" aria-label="Início do Memorial">
-            <img src="/memorial/logo.svg" alt="UÓR Connect" />
-            <span>Memorial</span>
-          </Link>
-          <nav aria-label="Acervo do Memorial">
-            <Link to="/" aria-current="page">Início</Link>
-            <Link to="/projetos">Projectos</Link>
-            <Link to="/galeria">Galeria</Link>
-            <Link to="/premios">Prémios</Link>
-          </nav>
-          <div className="m-desk-nav-actions">
-            <Link to="/minha-area">Minha área</Link>
-            <Link className="m-desk-button is-primary" to="/inscricao">Inscrição na feira <IconArrowRight size={16} /></Link>
-          </div>
+    <div className="m-desk-album" data-interacted={selection !== null} role="group" aria-label="Momentos da feira"
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        show((selected + (event.key === "ArrowRight" ? 1 : -1) + photos.length) % photos.length);
+      }}>
+      {photos.map((photo, index) => (
+        <div key={photo.key} className="m-desk-print" data-open={index === selected}>
+          <img src={sized(photo.url, "large")} alt="" draggable={false} />
+          {index === selected ? (
+            <Link ref={selectedLink} to={`/galeria?foto=${photo.key}`} aria-label={`Abrir galeria · ${photo.caption}`}>
+              <span><small>{momentLabel(photo.moment)}</small>{photo.caption}</span><i><IconOpen size={22} /></i>
+            </Link>
+          ) : (
+            <button type="button" aria-label={`Mostrar fotografia · ${photo.caption}`} onClick={() => show(index)}>
+              <span>{momentLabel(photo.moment)}</span><i>{index > selected ? <IconChevronLeft size={18} /> : <IconChevronRight size={18} />}</i>
+            </button>
+          )}
         </div>
-      </header>
-      <div className="m-desk-wrap m-desk-main">
-        <section aria-labelledby="m-desk-title" className="m-desk-hero">
-          <div className="m-desk-story">
-            <p className="m-desk-eyebrow"><span /> UÓR Connect <i /> Acervo da feira</p>
-            <h1 id="m-desk-title">Memorial<span>.</span></h1>
-            <p className="m-desk-lead">Os projectos, as equipas e os momentos que ficaram da feira da Universidade Óscar Ribas.</p>
-            <div className="m-desk-hero-actions">
-              <Link className="m-desk-button is-primary" to="/inicio">Explorar o Memorial <IconArrowRight size={17} /></Link>
-              <Link className="m-desk-button" to="/inscricao">Inscrição na feira <IconArrowRight size={16} /></Link>
-            </div>
-            <dl className="m-desk-stats" aria-label="Números do acervo">
-              <div><dt>{fmt(memorial.totals.projects)}</dt><dd>projectos</dd></div>
-              <div><dt>{fmt(memorial.totals.voters)}</dt><dd>estudantes</dd></div>
-              <div><dt>{fmt(memorial.totals.photos)}</dt><dd>fotografias</dd></div>
-            </dl>
+      ))}
+    </div>
+  );
+}
+
+function DesktopMemorialIntro({ memorial }: { memorial: Memorial }) {
+  const { totals, event } = memorial;
+  const { data: config, isError } = useQuery({
+    queryKey: ["memorial-registration"],
+    queryFn: () => api.submissions.config(),
+    staleTime: 30_000,
+    retry: false,
+  });
+  const free = !isError && config?.isOpen && config.paymentRequired === false;
+  const closed = !isError && config?.isOpen === false;
+  const registration = free ? "Inscrição gratuita" : closed ? "Ver detalhes" : "Inscrição na feira";
+  const dates = event.days.map(({ date }) => new Date(date));
+  const dateLabel = dates.map((date, i) => date.toLocaleDateString("pt-PT", {
+    timeZone: "UTC", day: "numeric",
+    ...(i === dates.length - 1 && { month: "long", year: "numeric" }),
+  })).join(" e ");
+  const teams = memorial.projects.filter(project => project.photos.length && !project.photos.includes("f20")).slice(0, 4);
+  return (
+    <div className="m-desk-home">
+      <section aria-labelledby="m-desk-title" className="m-desk-hero">
+        <div className="m-desk-story">
+          <p className="m-desk-eyebrow">{event.edition} <i /> {dateLabel}</p>
+          <h1 id="m-desk-title">Memorial<span>.</span></h1>
+          <p className="m-desk-lead">Revisita os projectos, as equipas e os momentos dos dois dias de feira na {memorial.event.venue}.</p>
+          <div className="m-desk-hero-actions">
+            <Link className="m-desk-action" to="/inicio">Abrir memorial <i><IconArrowRight size={20} /></i></Link>
+            <Link className="m-desk-action is-light" to="/inscricao">{registration} <i><IconArrowRight size={20} /></i></Link>
           </div>
-          <Link className="m-desk-cover" to="/galeria" aria-label="Abrir galeria do Memorial">
-            {cover && <img src={sized(cover.url, "large")} alt="" fetchPriority="high" decoding="async" />}
-            <span className="m-desk-photo-tag">Acervo fotográfico</span>
-            <span className="m-desk-photo-caption"><span>Momentos da feira <small>Universidade Óscar Ribas</small></span><i><IconOpen size={19} /></i></span>
-          </Link>
-        </section>
-        <section className="m-desk-index" aria-labelledby="m-desk-index-title">
-          <div className="m-desk-section-heading"><div><p className="m-desk-eyebrow">O acervo</p><h2 id="m-desk-index-title">Explora os registos da feira</h2></div><Link to="/inicio">Ver o Memorial <IconArrowRight size={17} /></Link></div>
-          <div className="m-desk-grid">
-            {sections.map(({ to, title, detail, Icon }, index) => (
-              <Link className="m-desk-tile" to={to} key={to}>
-                <span className="m-desk-tile-top"><i><Icon size={18} /></i><small>0{index + 1}</small></span>
-                <h3>{title}</h3><p>{detail}</p><IconArrowRight size={17} />
-              </Link>
-            ))}
-          </div>
-        </section>
-        <aside className="m-desk-join" aria-labelledby="m-desk-join-title">
-          <div><p className="m-desk-eyebrow">Nova feira</p><h2 id="m-desk-join-title">Tens algo para apresentar?</h2><p>Inscreve um projecto, um negócio ou um produto.</p></div>
-          <Link className="m-desk-button is-primary" to="/inscricao">Inscrição na feira <IconArrowRight size={17} /></Link>
-        </aside>
-        <footer className="m-desk-footer"><span>Memorial · UÓR Connect</span><Link to={ADMIN_HREF}>Entrar na administração</Link></footer>
-      </div>
+          <dl className="m-desk-stats" aria-label="A edição em números">
+            <div><dt>{fmt(totals.projects)}</dt><dd>projectos</dd></div>
+            <div><dt>{fmt(totals.votes)}</dt><dd>votos</dd></div>
+            <div><dt>{fmt(totals.voters)}</dt><dd>estudantes</dd></div>
+          </dl>
+        </div>
+        <MemorialAlbum memorial={memorial} />
+      </section>
+      <section className="m-desk-teams" aria-labelledby="m-desk-teams-title">
+        <div className="m-desk-heading">
+          <h2 id="m-desk-teams-title">Equipas em foco</h2>
+          <Link to="/projetos/todos">Ver todos os projectos <IconArrowRight /></Link>
+        </div>
+        <div className="m-desk-grid">
+          {teams.map(project => (
+            <Link key={project.id} to={`/projetos/${project.id}`}>
+              <Cover project={project} memorial={memorial} />
+              <span>{project.name}</span><IconOpen size={21} />
+            </Link>
+          ))}
+        </div>
+      </section>
+      <aside className="m-desk-join">
+        <div><h2>Inscrição na nova feira</h2><p>{closed ? "As candidaturas estão encerradas." : "Apresenta o teu projecto, negócio ou produto."}</p></div>
+        <Link className="m-desk-action" to="/inscricao">{registration} <i><IconArrowRight size={20} /></i></Link>
+      </aside>
+      <footer className="m-desk-footer">
+        <span>Memorial · UÓR Connect</span>
+        <Link to={ADMIN_HREF}><IconLock size={14} />Entrar na administração</Link>
+      </footer>
     </div>
   );
 }
@@ -413,11 +501,12 @@ function HomeScreen({ memorial }: { memorial: Memorial }) {
 
 /* ---------- M03 Deck ---------- */
 
-function DeckScreen({ memorial }: { memorial: Memorial }) {
+function DeckScreen({ memorial, desktop }: { memorial: Memorial; desktop: boolean }) {
   const projects = withPhotosFirst(memorial.projects, memorial).slice(0, 10);
   const n = projects.length;
   const [pc, setPc] = useState(0);
   const [open, setOpen] = useState(false);
+  const overlayRef = useDialogFocus(open);
   const deckRef = useRef<HTMLDivElement>(null);
   const [clip, setClip] = useState("inset(40% 10% 30% 10% round 30px)");
   const step = (delta: number) => setPc((value) => (value + delta + n) % n);
@@ -427,7 +516,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
     requestAnimationFrame(() => setOpen(true));
   };
   const drag = useDrag({ onPrev: () => step(-1), onNext: () => step(1), onTap: openOverlay });
-  useKeys({ ArrowLeft: () => step(-1), ArrowRight: () => step(1), Escape: () => setOpen(false), Enter: openOverlay });
+  useKeys({ ArrowLeft: () => step(-1), ArrowRight: () => step(1), Escape: () => setOpen(false), ...(!desktop && { Enter: openOverlay }) });
   const max = projects[0]?.votes || 1;
   const pr = Math.min(Math.abs(drag.dx) / 160, 1);
   const current = projects[pc];
@@ -444,11 +533,13 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
       <div className="m-deck-inner">
         <Header dark />
         <div className="m-counter-row">
-          <div><span>PROJETOS DO EVENTO</span><h1>Deslize para conhecer</h1></div>
+          <div><span>PROJETOS DO EVENTO</span><h1>{desktop ? "Projectos em foco" : "Deslize para conhecer"}</h1></div>
           <Counter index={pc} total={n} />
         </div>
 
         <div ref={deckRef} className="m-deck" {...drag.handlers} role="group" aria-roledescription="carrossel" aria-label={`${current.name}, ${pc + 1} de ${n}`}>
+          {desktop && <button type="button" className="m-expand" aria-label={`Abrir ${current.name}`} aria-haspopup="dialog"
+            onPointerDown={(event) => event.stopPropagation()} onClick={openOverlay}><IconOpen size={21} /></button>}
           {projects.map((project, i) => {
             const k = (i - pc + n) % n;
             let tf = "translateY(-56px) scale(.76)"; let op = 0; let z = 1; let fl = "none"; let is = 1.12; let ix = "0px"; let ty = "30px"; let to = 0;
@@ -465,7 +556,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
                   <h2>{project.name}</h2>
                   <p>{project.summary}</p>
                   <span className="m-meter"><span><span style={{ width: k === 0 ? `${Math.round((project.votes / max) * 100)}%` : "0%" }} /></span>{fmt(project.votes)} votos</span>
-                  <span className="m-hint"><IconOpen size={13} color="#ffffffa6" />Toque para abrir · deslize para mudar</span>
+                  <span className="m-hint"><IconOpen size={13} color="#ffffffa6" />{desktop ? "Clique para abrir · use as setas para mudar" : "Toque para abrir · deslize para mudar"}</span>
                 </div>
               </article>
             );
@@ -482,7 +573,7 @@ function DeckScreen({ memorial }: { memorial: Memorial }) {
         <Link to="/projetos/todos" className="m-hint" style={{ justifyContent: "center", color: "#ffffffb3" }}>Ver todos os {fmt(memorial.totals.projects)} projetos</Link>
       </div>
 
-      <div className="m-overlay" aria-hidden={!open} role="dialog" aria-modal={open} aria-label={current.name}
+      <div ref={overlayRef} className="m-overlay" aria-hidden={!open} role="dialog" aria-modal={open} aria-label={current.name}
         style={{ pointerEvents: open ? "auto" : "none", clipPath: open ? "inset(0px 0px 0px 0px round 0px)" : clip, opacity: open ? 1 : 0, transition: `clip-path .9s cubic-bezier(.7,0,.2,1), opacity 0s ${open ? "0s" : ".9s"}` }}>
         <div className="m-overlay-inner">
           <div className="m-overlay-photo">
@@ -530,6 +621,7 @@ const NO_FILTERS: Filters = { term: "", types: [], courses: [], areas: [], podiu
 function ListScreen({ memorial }: { memorial: Memorial }) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [sheet, setSheet] = useState(false);
+  const sheetRef = useDialogFocus(sheet);
   useKeys({ Escape: () => setSheet(false) }, sheet);
   const options = useMemo(() => {
     const count = (values: string[]) => [...values.reduce((map, value) => map.set(value, (map.get(value) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).map(([value]) => value);
@@ -587,7 +679,7 @@ function ListScreen({ memorial }: { memorial: Memorial }) {
       {sheet ? (
         <>
           <div className="m-sheet-backdrop" onClick={() => setSheet(false)} />
-          <div className="m-sheet" role="dialog" aria-modal="true" aria-label="Filtrar projetos">
+          <div ref={sheetRef} className="m-sheet" role="dialog" aria-modal="true" aria-label="Filtrar projetos">
             <span className="m-sheet-grip" />
             <div className="m-sheet-head"><h2>Filtrar</h2><button type="button" onClick={() => setFilters(NO_FILTERS)}>Limpar</button></div>
             <label className="m-search">
@@ -971,15 +1063,25 @@ function AwardsScreen({ memorial }: { memorial: Memorial }) {
 
 /* ---------- M09 Gallery ---------- */
 
-function GalleryScreen({ memorial }: { memorial: Memorial }) {
+function GalleryScreen({ memorial, desktop }: { memorial: Memorial; desktop: boolean }) {
   const photos = memorial.photos;
   const G = photos.length;
-  const [gc, setGc] = useState(0);
+  const { search } = useLocation();
+  const [gc, setGc] = useState(() => {
+    const key = new URLSearchParams(search).get("foto");
+    return Math.max(0, photos.findIndex(photo => photo.key === key));
+  });
   const [gp, setGp] = useState(-1);
   const [gdir, setGdir] = useState(1);
   const [viewer, setViewer] = useState(false);
   const stripRef = useRef<HTMLDivElement>(null);
   const [stripWidth, setStripWidth] = useState(390);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (desktop && strip?.contains(document.activeElement)) {
+      strip.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus({ preventScroll: true });
+    }
+  }, [desktop, gc]);
   const go = (to: number, dir: number) => {
     const next = (to + G) % G;
     if (next === gc) return;
@@ -1014,6 +1116,7 @@ function GalleryScreen({ memorial }: { memorial: Memorial }) {
             if (!active && !previous && Math.abs(i - gc) > 1) return null;
             return (
               <div key={photo.key} className="m-stage-layer" style={{
+                backgroundImage: desktop ? `url("${sized(photo.url)}")` : undefined,
                 zIndex: active ? 3 : previous ? 2 : 1,
                 clipPath: active || previous ? `circle(150% at ${ox} 60%)` : `circle(0% at ${ox} 60%)`,
                 transition: active ? "clip-path 1.1s cubic-bezier(.7,0,.2,1)" : "clip-path 0s 1.1s",
@@ -1023,6 +1126,8 @@ function GalleryScreen({ memorial }: { memorial: Memorial }) {
               </div>
             );
           })}
+          {desktop && <button type="button" className="m-expand" aria-label={`Ampliar fotografia · ${current.caption}`} aria-haspopup="dialog"
+            onPointerDown={(event) => event.stopPropagation()} onClick={() => setViewer(true)}><IconOpen size={21} /></button>}
           <div className="m-stage-shade" />
           <div className="m-stage-copy">
             <span><em>{momentLabel(current.moment).toUpperCase()}{current.projectName ? ` · ${current.projectName.toUpperCase()}` : ""}</em><b>{current.caption}</b></span>
@@ -1035,7 +1140,7 @@ function GalleryScreen({ memorial }: { memorial: Memorial }) {
         <div className="m-strip" ref={stripRef}>
           <div style={{ transform: `translateX(${stripWidth / 2 - 27 - gc * 62}px)` }}>
             {photos.map((photo, i) => (
-              <button key={photo.key} type="button" aria-label={photo.caption} aria-current={i === gc} onClick={() => go(i, i > gc ? 1 : -1)}
+              <button key={photo.key} type="button" aria-label={photo.caption} aria-current={i === gc} tabIndex={desktop && i !== gc ? -1 : 0} onClick={() => go(i, i > gc ? 1 : -1)}
                 style={{ transform: `scale(${i === gc ? 1.18 : 0.92})`, opacity: i === gc ? 1 : 0.4, boxShadow: i === gc ? "0 0 0 2px #fff,0 10px 20px -8px #000" : "none" }}>
                 <img className="m-img" src={sized(photo.url)} alt="" loading="lazy" />
               </button>
@@ -1051,6 +1156,7 @@ function GalleryScreen({ memorial }: { memorial: Memorial }) {
 /* ---------- M10 Photo ---------- */
 
 function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: MemorialPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void; memorial: Memorial }) {
+  const viewerRef = useDialogFocus(true);
   const n = photos.length;
   const prev = () => onIndex((index - 1 + n) % n);
   const next = () => onIndex((index + 1) % n);
@@ -1068,7 +1174,7 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
   const thumbs = photos.slice(start, start + 6);
 
   return (
-    <div className="m-viewer" role="dialog" aria-modal="true" aria-label={photo.caption}>
+    <div ref={viewerRef} className="m-viewer" role="dialog" aria-modal="true" aria-label={photo.caption}>
       <div>
         <div className="m-viewer-top">
           <span>{index + 1} de {n}</span>

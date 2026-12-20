@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, Clock3, Copy, Link2, Share2, ShieldCheck, UsersRound, X } from "lucide-react";
 import { api, isAuthError, type StudentOwnedSubmissionListItem, type SubmissionTeamMember } from "@/lib/api";
-import { canManageProjectInvites, projectInviteLink } from "./project-invite";
+import { canManageProjectInvites, numberedProjectInviteLink, projectInviteLink } from "./project-invite";
 
 type Props = {
   project: StudentOwnedSubmissionListItem;
@@ -81,6 +81,40 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
   const members = project.teamMembers ?? [];
   const pending = members.filter((member) => !member.isResponsible && !member.confirmed && !member.isExternal);
   const linkAvailable = Boolean(projectInviteLink(project.teamInviteUrl, window.location.origin));
+  const numberedLink = numberedProjectInviteLink(project.teamInviteUrl, window.location.origin);
+  const numbered = Boolean(numberedLink) || members.some((member) => member.numberedSlot != null);
+
+  async function shareNumbered() {
+    if (!numberedLink) return;
+    setFeedback(null);
+    setManual(null);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(numberedLink);
+      setFeedback({ id: null, text: "Link de participação copiado." });
+    } catch {
+      setManual({ id: null, url: numberedLink });
+    }
+  }
+
+  async function reopenNumbered(member: SubmissionTeamMember) {
+    if (!numbered || !member.confirmed || member.numberedSlot == null || busy.current !== null) return;
+    if (!window.confirm("Reabrir a vaga " + member.numberedSlot + " e remover a confirmação de " + member.name + "?")) return;
+    busy.current = member.id;
+    setWorking(member.id);
+    setFeedback(null);
+    try {
+      const team = await api.submissions.reopenNumberedInvitationSlot(project.id, member.numberedSlot);
+      onTeamUpdated(team.members, team.inviteUrl);
+      setFeedback({ id: null, text: "Vaga reaberta. O mesmo link pode ser usado pelo próximo colega." });
+    } catch (error) {
+      if (isAuthError(error)) onExpired();
+      else setFeedback({ id: null, text: error instanceof Error ? error.message : "Não foi possível reabrir a vaga.", error: true });
+    } finally {
+      busy.current = null;
+      setWorking(null);
+    }
+  }
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -97,6 +131,37 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
             <Dialog.Close aria-label="Fechar confirmação da equipa" className="feira-project-close"><X size={20} aria-hidden="true" /></Dialog.Close>
           </div>
           <div className="feira-project-dialog-body">
+            {numbered ? <>
+              <p className="feira-project-callout">Usa o mesmo link para todos os colegas. Cada um entra pela Secretaria e escolhe uma vaga livre.</p>
+              {numberedLink ? (
+                <button className="feira-project-button feira-project-button--primary" type="button" onClick={() => void shareNumbered()}>
+                  <Copy size={15} aria-hidden="true" /> Copiar link de participação
+                </button>
+              ) : <p className="feira-project-note" role="status">O link não está disponível. Actualiza a página e tenta novamente.</p>}
+              {manual?.id === null && (
+                <label className="feira-project-manual">
+                  Copia o link seleccionado e envia-o aos teus colegas.
+                  <input readOnly ref={input} value={manual.url} onFocus={(event) => event.currentTarget.select()} />
+                </label>
+              )}
+              {feedback?.id === null && <p className="feira-project-note" role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
+              <ul className="feira-project-invite-list">
+                {members.filter((member) => member.numberedSlot != null).map((member) => (
+                  <li key={member.id} className="feira-project-invite">
+                    <div className="feira-project-invite-top">
+                      <strong>{member.confirmed ? member.name : "Vaga " + member.numberedSlot}</strong>
+                      <span className="feira-project-tag" data-tone={member.confirmed ? "done" : "pending"}>
+                        {member.confirmed ? "Confirmada" : "Livre"}
+                      </span>
+                    </div>
+                    {member.confirmed && <button type="button" className="feira-project-button" disabled={working !== null}
+                      onClick={() => void reopenNumbered(member)}>
+                      {working === member.id ? "A reabrir…" : "Reabrir vaga " + member.numberedSlot}
+                    </button>}
+                  </li>
+                ))}
+              </ul>
+            </> : <>
             {!pending.length && <p className="feira-project-callout">Não há estudantes a aguardar convite.</p>}
             {pending.length > 0 && !linkAvailable && <p className="feira-project-callout" role="status">Ainda não há um link disponível. Actualiza a página e tenta novamente.</p>}
             <ul className="feira-project-invite-list">
@@ -156,6 +221,7 @@ export default function ProjectInvites({ project, onExpired, onTeamUpdated }: Pr
                 );
               })}
             </ul>
+            </>}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

@@ -34,6 +34,9 @@ import {
   setToken,
 } from "@/lib/api";
 import { buildSubmeterSchema } from "./submeter.schema";
+import { NumberedInvitePanel } from "./NumberedInvitePanel";
+import "./submeter-desktop.css";
+import { useNumberedInviteDraft } from "./useNumberedInviteDraft";
 import {
   buildSubmissionMembers,
   getAdditionalMemberInputPlaceholder,
@@ -371,6 +374,40 @@ export default function Submeter() {
   const latestPaymentProofRef = useRef("");
   const selectedPaymentProofFileRef = useRef<File | null>(null);
 
+  const numberedDraft = useNumberedInviteDraft({
+    studentId: isEditMode ? null : student?.id ?? null,
+    form: {
+      name: form.name.trim(),
+      description: form.description.trim(),
+      type: kind ? submissionTypeToApi(kind) : undefined,
+      area: form.area,
+      course: form.academicCourse,
+      stage: form.stage,
+      category: form.category,
+      productType: form.productType,
+      observations: form.observations,
+      needs: form.needs,
+    },
+    onRecover: ({ form: restored }) => {
+      if (!restored) return;
+      if (restored.type) setKind(typeFromReceipt(restored.type));
+      setForm((current) => ({
+        ...current,
+        name: restored.name ?? current.name,
+        description: restored.description ?? current.description,
+        area: restored.area ?? current.area,
+        academicCourse: restored.course || current.academicCourse,
+        stage: restored.stage ?? current.stage,
+        category: restored.category ?? current.category,
+        productType: restored.productType ?? current.productType,
+        observations: restored.observations ?? current.observations,
+        needs: restored.needs ?? current.needs,
+      }));
+    },
+  });
+  const numberedMode = !isEditMode && numberedDraft.draft !== null;
+
+
   useEffect(() => {
     const previousTitle = document.title;
     document.title = isEditMode ? "UOR Connect | Editar Submissão" : "UOR Connect | Submeter Exposição";
@@ -481,7 +518,11 @@ export default function Submeter() {
   const validateField = (key: SubmissionFieldKey, nextForm: SubmissionFormState, nextKind: SubmissionKind | null = kind) => {
     if (!nextKind) return null;
 
-    const parsed = buildSubmeterSchema(nextKind, paymentRequired).safeParse(nextForm);
+    // The responsible student is part of the team even when there are no extra names.
+    const values = key === "members"
+      ? { ...nextForm, members: buildSubmissionMembers(nextForm) }
+      : nextForm;
+    const parsed = buildSubmeterSchema(nextKind, paymentRequired).safeParse(values);
     if (parsed.success) return null;
     return parsed.error.issues.find((issue) => String(issue.path[0] ?? "form") === key)?.message ?? null;
   };
@@ -633,6 +674,14 @@ export default function Submeter() {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!kind || saving) return;
+    if (numberedDraft.recovering || numberedDraft.recoveryError) {
+      toast.error("Recupera o convite antes de submeter o projeto.");
+      return;
+    }
+    if (numberedDraft.draft && (numberedDraft.draft.state !== "PENDING" || Date.parse(numberedDraft.draft.expiresAt) <= Date.now())) {
+      toast.error("O convite expirou. Abre o painel e gera um novo antes de submeter.");
+      return;
+    }
 
     if (paymentRequired && proofReading) {
       toast.info("Aguarda o carregamento do comprovativo terminar.");
@@ -654,7 +703,7 @@ export default function Submeter() {
       ...hydratedSubmissionForm,
       members: buildSubmissionMembers({
         leaderName: hydratedSubmissionForm.leaderName,
-        members: hydratedSubmissionForm.members,
+        members: numberedMode ? [] : hydratedSubmissionForm.members,
       }),
     };
     const parsed = buildSubmeterSchema(kind, paymentRequired).safeParse(submissionForm);
@@ -704,6 +753,7 @@ export default function Submeter() {
         name: submissionForm.name.trim(),
         description: submissionForm.description.trim() || undefined,
         members: submissionForm.members,
+        numberedInviteDraftId: numberedDraft.draft?.draftId,
         leaderName: submissionForm.leaderName.trim(),
         leaderPhone: formatSubmissionPhone(submissionForm.phoneDigits),
         needs: submissionForm.needs,
@@ -727,7 +777,9 @@ export default function Submeter() {
         return;
       }
 
+      await numberedDraft.waitForSaves();
       const created = await api.submissions.create(payload);
+      if (numberedDraft.draft) numberedDraft.clear();
       toast.success("Submissão registada com sucesso.");
       navigate(created.receiptPath);
     } catch (error) {
@@ -802,12 +854,13 @@ export default function Submeter() {
   }
 
   return (
-    <div className="feira-form">
+    <div className="feira-form" data-feira-theme={kind}>
       <div className="page-shell-narrow">
         <div className="feira-form-heading">
           <Link className="feira-back" to={isEditMode ? editingReceipt?.receiptPath || "/inscricoes" : "/inscricao"}>
             <ArrowLeft size={16} />{isEditMode ? "Voltar ao recibo" : "Voltar à seleção"}
           </Link>
+          {selectedKind && <span className="feira-form-mark" aria-hidden><selectedKind.icon size={32} strokeWidth={1.6} /></span>}
           <div className="feira-kicker">{isEditMode ? "Editar inscrição" : "Inscrição na feira"}</div>
           <h1>{selectedKind?.label}</h1>
         </div>
@@ -820,7 +873,7 @@ export default function Submeter() {
 
         <form onSubmit={handleSubmit} className="responsive-two-col items-start">
           <section className="space-y-6">
-            <div className="surface-card space-y-5 p-6">
+            <div id="feira-responsavel" tabIndex={-1} className="surface-card space-y-5 p-6">
               <div>
                 <h2 className="text-xl font-semibold">Responsável</h2>
                 <p className="field-note mt-1">Confirma os teus dados. As alterações também actualizam o teu perfil de estudante.</p>
@@ -866,7 +919,7 @@ export default function Submeter() {
                 </div>
               </div>
             </div>
-            <div className="surface-card space-y-5 p-6">
+            <div id="feira-candidatura" tabIndex={-1} className="surface-card space-y-5 p-6">
               <div>
                 <h2 className="text-xl font-semibold">Dados da candidatura</h2>
               </div>
@@ -1041,28 +1094,45 @@ export default function Submeter() {
               </div>
             </div>
 
-            <div className="surface-card space-y-5 p-6">
+            <div id="feira-equipa" tabIndex={-1} className="surface-card space-y-5 p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold">Equipa</h2>
                   <p className="field-note mt-1">Tu és o 1.º membro automaticamente. Adiciona os restantes nomes. Até {MAX_SUBMISSION_TEAM_MEMBERS} membros no total.</p>
                 </div>
                 <span className="shrink-0 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
-                  {visibleTeamMembers.length} {visibleTeamMembers.length === 1 ? "membro" : "membros"}
+                  {numberedMode && numberedDraft.draft ? numberedDraft.draft.vacancyCount + (numberedDraft.draft.vacancyCount === 1 ? " vaga" : " vagas") : visibleTeamMembers.length + (visibleTeamMembers.length === 1 ? " membro" : " membros")}
                 </span>
               </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Input aria-label="Nome do membro a adicionar" value={memberInput} onChange={(event) => setMemberInput(event.target.value)} placeholder={memberInputPlaceholder} className="h-11 flex-1 rounded-xl px-4 text-base md:text-sm" />
-                <Button type="button" onClick={handleAddMember} className="h-11 rounded-xl">
+              <div className="feira-add-member flex flex-col gap-3 sm:flex-row">
+                <Input aria-label="Nome do membro a adicionar" value={memberInput} disabled={numberedMode} onChange={(event) => setMemberInput(event.target.value)} placeholder={memberInputPlaceholder} className="h-11 flex-1 rounded-xl px-4 text-base md:text-sm" />
+                <Button type="button" disabled={numberedMode} onClick={handleAddMember} className="h-11 rounded-xl">
                   <Plus className="mr-2 h-4 w-4" />
                   Adicionar
                 </Button>
               </div>
-              {fieldError(errors, "members")}
+              {!isEditMode && student && (
+                <NumberedInvitePanel
+                  theme={kind}
+                  draft={numberedDraft.draft}
+                  recovering={numberedDraft.recovering}
+                  recoveryError={numberedDraft.recoveryError}
+                  namedCount={form.members.length}
+                  disabled={saving || !config.isOpen}
+                  savingChanges={numberedDraft.savingChanges}
+                  saveError={numberedDraft.saveError}
+                  onGenerate={numberedDraft.generate}
+                  onCancel={numberedDraft.cancel}
+                  onRetry={numberedDraft.retryRecovery}
+                />
+              )}
+              {fieldError(errors, "members", !numberedMode)}
 
               <div className="surface-scroll-y max-h-[32dvh] rounded-3xl border border-border/60 bg-background/80 p-4">
-                {visibleTeamMembers.length === 0 ? (
+                {numberedMode ? (
+                  <p className="text-sm text-muted-foreground">{responsibleMemberName || "Tu"} · responsável. Os colegas entram pelo link de participação.</p>
+                ) : visibleTeamMembers.length === 0 ? (
                   <p className="text-sm text-muted-foreground">O teu nome entra automaticamente como primeiro membro.</p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -1090,7 +1160,7 @@ export default function Submeter() {
               </div>
             </div>
 
-            <div className="surface-card space-y-5 p-6">
+            <div id="feira-necessidades" tabIndex={-1} className="surface-card space-y-5 p-6">
               <div>
                 <h2 className="text-xl font-semibold">{paymentRequired ? "Pagamento e necessidades" : "Necessidades da exposição"}</h2>
                 {paymentRequired ? <div className="feira-payment">
@@ -1178,7 +1248,7 @@ export default function Submeter() {
             </div>
           </section>
 
-          <aside className="space-y-6">
+          <aside className="feira-summary space-y-6" aria-label="Resumo da inscrição">
             <div className="surface-card space-y-4 p-6">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1189,8 +1259,8 @@ export default function Submeter() {
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
+              <div className="feira-summary-details space-y-3">
+                <div className="feira-summary-type rounded-2xl border border-border/60 bg-muted/20 p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Tipo</p>
                   <p className="mt-2 text-sm font-semibold">{selectedKind?.label}</p>
                 </div>
@@ -1198,7 +1268,7 @@ export default function Submeter() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">IBAN</p>
                   <p className="mt-2 break-words text-sm font-semibold">{config.iban}</p>
                 </div>}
-                <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
+                <div className="feira-summary-cost rounded-2xl border border-border/60 bg-muted/20 p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{paymentRequired ? "Montante" : "Inscrição"}</p>
                   <p className="mt-2 text-sm font-semibold">{paymentRequired ? config.paymentAmount : "Gratuita"}</p>
                 </div>
@@ -1215,13 +1285,33 @@ export default function Submeter() {
                   </div>
                 ) : null}
               </div>
+              <nav className="feira-summary-sections" aria-label="Ir para a secção">
+                {[
+                  { id: "responsavel", label: "Responsável", detail: form.leaderName || "Nome e contacto" },
+                  { id: "candidatura", label: "Dados da candidatura", detail: form.name || submissionCopy.nameLabel },
+                  { id: "equipa", label: "Equipa", detail: numberedMode && numberedDraft.draft
+                    ? numberedDraft.draft.vacancyCount + (numberedDraft.draft.vacancyCount === 1 ? " vaga" : " vagas")
+                    : visibleTeamMembers.length + (visibleTeamMembers.length === 1 ? " membro" : " membros") },
+                  { id: "necessidades", label: paymentRequired ? "Pagamento e necessidades" : "Necessidades da exposição",
+                    detail: form.needs.join(", ") || "Recursos e regras" },
+                ].map(({ id, label, detail }) => (
+                  <button key={id} type="button" aria-controls={`feira-${id}`}
+                    onClick={() => {
+                      // A route change would reload the form and discard unsaved values.
+                      const section = document.getElementById(`feira-${id}`);
+                      section?.focus({ preventScroll: true });
+                      section?.scrollIntoView({ block: "start" });
+                    }}>
+                    <span><strong>{label}</strong><small>{detail}</small></span>
+                    <ArrowLeft size={16} aria-hidden />
+                  </button>
+                ))}
+              </nav>
             </div>
-
-
 
             <div className="surface-card p-6">
               <div className="flex flex-col gap-3">
-                <Button type="submit" disabled={saving || proofReading || editingLocked || (!config.isOpen && !isEditMode)} className="h-11 rounded-xl">
+                <Button type="submit" disabled={saving || proofReading || editingLocked || numberedDraft.recovering || Boolean(numberedDraft.recoveryError) || (!config.isOpen && !isEditMode)} className="h-11 rounded-xl">
                   {saving || proofReading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                   {proofReading ? "A carregar comprovativo" : isEditMode ? "Atualizar e voltar ao recibo" : "Submeter e abrir recibo"}
                 </Button>
