@@ -537,6 +537,10 @@ function parseTeamMembersDraft(value: string) {
     .filter(Boolean);
 }
 
+function isNumberedAdminSubmissionTeam(submission: AdminSubmission | null) {
+  return Boolean(submission?.teamMembers.some((member) => member.numberedSlot != null));
+}
+
 function getAdminSubmissionTeamMemberNames(submission: AdminSubmission) {
   const structuredNames = submission.teamMembers
     .map((member) => member.name.trim())
@@ -4018,7 +4022,8 @@ const Admin = ({
     }
 
     const memberKeys = new Set(members.map(normalizeTeamMemberDraftKey));
-    if (memberKeys.size !== members.length) {
+    const numberedTeam = isNumberedAdminSubmissionTeam(teamMembersDialogSubmission);
+    if (!numberedTeam && memberKeys.size !== members.length) {
       toast.error("Remove nomes repetidos antes de guardar a equipa.");
       return;
     }
@@ -4054,7 +4059,11 @@ const Admin = ({
             : item,
         ),
       );
-      toast.success("Lista de membros atualizada.");
+      toast.success(
+        numberedTeam
+          ? `Vagas atualizadas: equipa com ${payload.teamTotalMembers} participantes.`
+          : "Lista de membros atualizada.",
+      );
       setTeamMembersDialogSubmission(null);
       setTeamMembersDraft("");
     } catch (error) {
@@ -5965,10 +5974,19 @@ const Admin = ({
                 className="mt-2 min-h-44 text-sm"
                 disabled={Boolean(savingTeamMembersId)}
               />
-              <p className="mt-2 text-xs text-muted-foreground">
-                Máximo de {MAX_SUBMISSION_TEAM_MEMBERS} membros. Confirmações existentes continuam apenas
-                para nomes mantidos na lista.
-              </p>
+              {isNumberedAdminSubmissionTeam(teamMembersDialogSubmission) ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Equipa com vagas numeradas. Apaga as linhas &quot;Vaga N&quot; que já não são
+                  necessárias e guarda: o número de vagas e de participantes diminui
+                  automaticamente e as vagas restantes são renumeradas. O responsável e os
+                  membros que já confirmaram mantêm-se.
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Máximo de {MAX_SUBMISSION_TEAM_MEMBERS} membros. Confirmações existentes continuam apenas
+                  para nomes mantidos na lista.
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter className="border-t border-border/60 px-5 py-4">
