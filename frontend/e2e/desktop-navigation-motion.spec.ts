@@ -17,6 +17,7 @@ for (const mode of [
       };
     });
     await page.goto("/");
+    await page.getByRole("button", { name: "Apenas essenciais" }).first().click();
     const entry = page.locator('.memorial-shell a[href="/inicio"]:visible').first();
     await expect(entry).toBeVisible();
     await expect(page.locator("html")).not.toHaveAttribute("data-uor-route-motion", "yes");
