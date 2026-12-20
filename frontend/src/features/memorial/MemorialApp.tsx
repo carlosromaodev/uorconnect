@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import "./memorial.css";
+import "./gallery-motion.css";
 import type { Memorial, MemorialCount, MemorialPhoto, MemorialProject, MemorialSexSplit } from "./memorial-types";
 import { coverOf, fmt, momentLabel, photosOf, share, sized, useMemorial, type PhotoSize } from "./memorial-data";
 
@@ -1115,7 +1116,7 @@ function GalleryScreen({ memorial, desktop }: { memorial: Memorial; desktop: boo
             const active = i === gc; const previous = i === gp;
             if (!active && !previous && Math.abs(i - gc) > 1) return null;
             return (
-              <div key={photo.key} className="m-stage-layer" style={{
+              <div key={photo.key} className="m-stage-layer" data-gallery-reveal={desktop && active && gp >= 0 ? (gdir > 0 ? "next" : "previous") : undefined} style={{
                 backgroundImage: desktop ? `url("${sized(photo.url)}")` : undefined,
                 zIndex: active ? 3 : previous ? 2 : 1,
                 clipPath: active || previous ? `circle(150% at ${ox} 60%)` : `circle(0% at ${ox} 60%)`,
@@ -1148,18 +1149,24 @@ function GalleryScreen({ memorial, desktop }: { memorial: Memorial; desktop: boo
           </div>
         </div>
       </div>
-      {viewer ? <PhotoViewer photos={photos} index={gc} onIndex={(value) => { setGp(-1); setGc(value); }} onClose={() => setViewer(false)} memorial={memorial} /> : null}
+      {viewer ? <PhotoViewer photos={photos} index={gc} onIndex={(value) => { setGp(-1); setGc(value); }} onClose={() => setViewer(false)} memorial={memorial} desktop={desktop} /> : null}
     </section>
   );
 }
 
 /* ---------- M10 Photo ---------- */
 
-function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: MemorialPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void; memorial: Memorial }) {
+function PhotoViewer({ photos, index, onIndex, onClose, memorial, desktop = false }: { photos: MemorialPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void; memorial: Memorial; desktop?: boolean }) {
   const viewerRef = useDialogFocus(true);
   const n = photos.length;
-  const prev = () => onIndex((index - 1 + n) % n);
-  const next = () => onIndex((index + 1) % n);
+  const [slide, setSlide] = useState<{ previous: number; dir: "next" | "previous" } | null>(null);
+  const move = (to: number, dir: "next" | "previous") => {
+    if (to === index) return;
+    if (desktop) setSlide({ previous: index, dir });
+    onIndex(to);
+  };
+  const prev = () => move((index - 1 + n) % n, "previous");
+  const next = () => move((index + 1) % n, "next");
   const drag = useDrag({ onPrev: prev, onNext: next, threshold: 60 });
   useKeys({ ArrowLeft: prev, ArrowRight: next, Escape: onClose });
   useEffect(() => {
@@ -1169,6 +1176,7 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
   }, []);
   const photo = photos[index];
   if (!photo) return null;
+  const previousPhoto = desktop && slide ? photos[slide.previous] : undefined;
   const project = photo.submissionId ? memorial.projects.find((item) => item.id === photo.submissionId) : undefined;
   const start = Math.max(0, Math.min(index - 2, n - 6));
   const thumbs = photos.slice(start, start + 6);
@@ -1181,7 +1189,9 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
           <button type="button" onClick={onClose} aria-label="Fechar"><IconClose size={18} color="#fff" /></button>
         </div>
         <div className="m-viewer-photo" {...drag.handlers}>
-          <img key={photo.key} src={sized(photo.url, "large")} alt={photo.caption} draggable={false} style={{ transform: `translateX(${drag.dx}px)`, transition: drag.dragging ? "none" : "transform .4s" }} />
+          {previousPhoto && <img className="m-viewer-previous" src={sized(previousPhoto.url, "large")} alt="" aria-hidden="true" draggable={false} />}
+          <img key={photo.key} data-gallery-reveal={desktop && slide ? slide.dir : undefined}
+            onAnimationEnd={(event) => { if (event.animationName === "mGalleryReveal") setSlide(null); }} src={sized(photo.url, "large")} alt={photo.caption} draggable={false} style={{ transform: `translateX(${drag.dx}px)`, transition: drag.dragging ? "none" : "transform .4s" }} />
         </div>
         <div className="m-viewer-copy">
           <b>{photo.caption}</b>
@@ -1193,7 +1203,7 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
             {thumbs.map((thumb, offset) => {
               const i = start + offset;
               return (
-                <button key={thumb.key} type="button" onClick={() => onIndex(i)} aria-label={thumb.caption} aria-current={i === index}
+                <button key={thumb.key} type="button" onClick={() => move(i, i > index ? "next" : "previous")} aria-label={thumb.caption} aria-current={i === index}
                   style={{ boxShadow: i === index ? "0 0 0 2px #fff" : "none", opacity: i === index ? 1 : 0.55 }}>
                   <img className="m-img" src={sized(thumb.url)} alt="" loading="lazy" />
                 </button>
@@ -1205,4 +1215,3 @@ function PhotoViewer({ photos, index, onIndex, onClose, memorial }: { photos: Me
     </div>
   );
 }
-
