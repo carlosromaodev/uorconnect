@@ -9,6 +9,7 @@ import {
   MAX_NUMBERED_VACANCIES, NUMBERED_DRAFT_LIFETIME_MS, confirmNumberedSlot, createNumberedDraft,
   finalizeNumberedDraft, getAvailableNumberedSlots, getNumberedDraft, getNumberedDraftState,
   getNumberedInvitePreview, reopenNumberedSlot, updateNumberedDraft,
+  adminResizeNumberedTeam, planNumberedTeamResize,
 } from "./numbered-submission-invite";
 
 describe("expiry and team boundaries", () => {
@@ -22,6 +23,51 @@ describe("expiry and team boundaries", () => {
     expect(getNumberedDraftState(draft, new Date(NUMBERED_DRAFT_LIFETIME_MS - 1))).toBe("PENDING");
     expect(getNumberedDraftState(draft, expiresAt)).toBe("EXPIRED");
     expect(getNumberedDraftState({ ...draft, submissionId: 1 }, new Date(NUMBERED_DRAFT_LIFETIME_MS + 1))).toBe("ACTIVE");
+  });
+});
+
+describe("administration resize of numbered teams", () => {
+  const leader = { id: 1, name: "Irina Canga", numberedSlot: null, confirmedAt: new Date(), studentId: 10 };
+  const roster = (count: number, confirmed: number[] = []) => [
+    leader,
+    ...Array.from({ length: count }, (_, i) => {
+      const slot = i + 1;
+      const taken = confirmed.includes(slot);
+      return { id: 100 + slot, name: taken ? `Membro ${slot}` : `Vaga ${slot}`, numberedSlot: slot, confirmedAt: taken ? new Date() : null, studentId: taken ? 200 + slot : null };
+    }),
+  ];
+  const names = (rows: ReturnType<typeof roster>) => rows.map((row) => row.name);
+
+  it("removes trailing open vacancies and keeps the other slot numbers", () => {
+    const rows = roster(30, [1, 2]);
+    const plan = planNumberedTeamResize(rows, names(rows).slice(0, 21));
+    expect(plan.deleteIds).toEqual(Array.from({ length: 10 }, (_, i) => 121 + i));
+    expect(plan.slots).toHaveLength(20);
+    expect(plan.slots.every((slot) => slot.from === slot.to)).toBe(true);
+  });
+
+  it("renumbers the remaining vacancies when a middle vacancy is removed", () => {
+    const rows = roster(5, [4]);
+    const plan = planNumberedTeamResize(rows, ["Irina Canga", "Vaga 1", "Vaga 2", "Membro 4", "Vaga 5"]);
+    expect(plan.deleteIds).toEqual([103]);
+    expect(plan.slots.map((slot) => [slot.from, slot.to, slot.open])).toEqual([[1, 1, true], [2, 2, true], [4, 3, false], [5, 4, true]]);
+  });
+
+  it("matches names regardless of case, accents and spacing", () => {
+    const rows = roster(3);
+    expect(planNumberedTeamResize(rows, ["irina  canga", "vaga 1"]).slots).toHaveLength(1);
+  });
+
+  it("refuses to drop the responsible student or confirmed members", () => {
+    const rows = roster(3, [2]);
+    expect(() => planNumberedTeamResize(rows, ["Vaga 1", "Membro 2"])).toThrow(/responsável/);
+    expect(() => planNumberedTeamResize(rows, ["Irina Canga", "Vaga 1"])).toThrow(/Membro 2/);
+  });
+
+  it("refuses names that are not part of the team and keeps at least one vacancy", () => {
+    const rows = roster(3);
+    expect(() => planNumberedTeamResize(rows, [...names(rows), "Pessoa Nova"])).toThrow(/Pessoa Nova/);
+    expect(() => planNumberedTeamResize(rows, ["Irina Canga"])).toThrow(/pelo menos uma vaga/);
   });
 });
 
@@ -141,5 +187,29 @@ describe.runIf(enabled)("numbered invitations in a real Prisma database", () => 
     const reopened = await buildSubmissionTeamPayload({ PUBLIC_APP_URL: "https://example.invalid" } as Env, refreshed);
     expect(reopened).toMatchObject({ allConfirmed: false, totalMembers: 3, confirmedMembers: 2 });
     expect(reopened.members.map((member) => member.name)).toContain("Vaga 1");
+  });
+  it("lets the administration reduce open vacancies while keeping confirmed members claimable", async () => {
+    const owner = await student("Responsável das Vagas");
+    const guest = await student("Membro Confirmado");
+    const late = await student("Membro Tardio");
+    const draft = await createNumberedDraft({ ownerStudentId: owner.id, vacancyCount: 6 });
+    const project = await finalize(owner, draft.draftId);
+    const key = token(draft.invitePath);
+    await confirmNumberedSlot(key, 5, guest);
+    const before = await prisma.submission.findUniqueOrThrow({ where: { id: project.id } });
+    const listed = JSON.parse(before.members) as string[];
+    // Admin deletes Vaga 2, Vaga 3 and Vaga 6 from the list.
+    const kept = listed.filter((name) => !["Vaga 2", "Vaga 3", "Vaga 6"].includes(name));
+    await expect(adminResizeNumberedTeam(project.id, kept)).resolves.toEqual({ vacancyCount: 3, removedVacancies: 3 });
+    const after = await prisma.submission.findUniqueOrThrow({ where: { id: project.id } });
+    expect(after.teamSize).toBe(4);
+    expect(JSON.parse(after.members)).toEqual([owner.name, "Vaga 1", "Vaga 2", guest.name]);
+    const invite = await prisma.numberedSubmissionInvite.findUniqueOrThrow({ where: { submissionId: project.id } });
+    expect(invite.vacancyCount).toBe(3);
+    const { slots } = await getAvailableNumberedSlots(key, late);
+    expect(slots.map((slot) => [slot.number, slot.available])).toEqual([[1, true], [2, true], [3, false]]);
+    await expect(confirmNumberedSlot(key, 4, late)).rejects.toMatchObject({ status: 404 });
+    await expect(confirmNumberedSlot(key, 2, late)).resolves.toMatchObject({ confirmed: true });
+    await expect(adminResizeNumberedTeam(project.id, [owner.name!, "Vaga 1"])).rejects.toMatchObject({ status: 400 });
   });
 });

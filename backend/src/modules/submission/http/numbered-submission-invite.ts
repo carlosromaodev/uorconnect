@@ -261,3 +261,111 @@ export async function reopenNumberedSlot(submissionId: number, ownerStudentId: n
     return { number, available: true as const };
   });
 }
+
+type NumberedRosterRow = {
+  id: number; name: string; numberedSlot: number | null;
+  confirmedAt: Date | null; studentId: number | null;
+};
+
+function isOpenSlot(row: NumberedRosterRow) {
+  return row.numberedSlot !== null && row.confirmedAt === null && row.studentId === null;
+}
+
+/**
+ * Plans an administration edit of a numbered team from the edited list of names.
+ * Only open vacancies ("Vaga N") may be removed; the responsible student and members
+ * who already confirmed are always kept. Remaining vacancies are renumbered 1..N so the
+ * invite's vacancyCount stays equal to the number of numbered rows.
+ */
+export function planNumberedTeamResize(rows: NumberedRosterRow[], requestedNames: string[]) {
+  const pending = new Map<string, number>();
+  for (const name of requestedNames) {
+    const key = normalizeSubmissionMemberKey(name);
+    if (key) pending.set(key, (pending.get(key) ?? 0) + 1);
+  }
+  const take = (name: string) => {
+    const key = normalizeSubmissionMemberKey(name);
+    const left = pending.get(key) ?? 0;
+    if (left === 0) return false;
+    pending.set(key, left - 1);
+    return true;
+  };
+
+  const fixed = rows.filter((row) => !isOpenSlot(row));
+  const removedFixed = fixed.filter((row) => !take(row.name));
+  if (removedFixed.some((row) => row.numberedSlot === null)) {
+    throw new NumberedInviteError(400, "O responsável não pode ser removido da equipa.");
+  }
+  if (removedFixed.length > 0) {
+    throw new NumberedInviteError(400, `Membros que já confirmaram não podem ser removidos por esta lista: ${removedFixed.map((row) => row.name).join(", ")}.`);
+  }
+
+  const open = rows.filter(isOpenSlot);
+  const removedOpen = open.filter((row) => !take(row.name));
+  const unknown = Array.from(pending.entries()).filter(([, left]) => left > 0);
+  if (unknown.length > 0) {
+    const sample = requestedNames.filter((name) => (pending.get(normalizeSubmissionMemberKey(name)) ?? 0) > 0);
+    throw new NumberedInviteError(400, `Nesta equipa com vagas numeradas só é possível retirar vagas em aberto. Remove da lista: ${Array.from(new Set(sample)).join(", ")}.`);
+  }
+
+  const removedIds = new Set(removedOpen.map((row) => row.id));
+  const keptSlots = rows
+    .filter((row) => row.numberedSlot !== null && !removedIds.has(row.id))
+    .sort((a, b) => a.numberedSlot! - b.numberedSlot!);
+  if (keptSlots.length === 0) {
+    throw new NumberedInviteError(400, "A equipa precisa manter pelo menos uma vaga.");
+  }
+
+  return {
+    deleteIds: removedOpen.map((row) => row.id),
+    slots: keptSlots.map((row, index) => ({
+      id: row.id, from: row.numberedSlot!, to: index + 1, open: isOpenSlot(row),
+    })),
+  };
+}
+
+export async function adminResizeNumberedTeam(submissionId: number, requestedNames: string[]) {
+  const names = requestedNames.map((name) => name.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return prisma.$transaction(async (tx) => {
+    // Row lock on the invite serialises this edit with confirmations and reopenings.
+    const locked = await tx.numberedSubmissionInvite.updateMany({
+      where: { submissionId }, data: { revision: { increment: 1 } },
+    });
+    if (locked.count !== 1) throw new NumberedInviteError(404, "Esta equipa não usa vagas numeradas.");
+
+    const rows = await tx.submissionMember.findMany({
+      where: { submissionId },
+      select: { id: true, name: true, numberedSlot: true, confirmedAt: true, studentId: true },
+    });
+    const plan = planNumberedTeamResize(rows, names);
+
+    if (plan.deleteIds.length > 0) {
+      await tx.submissionMember.deleteMany({
+        where: { id: { in: plan.deleteIds }, submissionId, confirmedAt: null, studentId: null },
+      });
+    }
+    const moving = plan.slots.filter((slot) => slot.from !== slot.to);
+    // Two passes keep the (submissionId, numberedSlot) and normalizedName unique indexes valid.
+    for (const slot of moving) {
+      await tx.submissionMember.update({
+        where: { id: slot.id },
+        data: { numberedSlot: -slot.to, normalizedName: `#numbered-slot:moving:${slot.id}` },
+      });
+    }
+    for (const slot of moving) {
+      await tx.submissionMember.update({
+        where: { id: slot.id },
+        data: {
+          numberedSlot: slot.to,
+          normalizedName: `#numbered-slot:${slot.to}`,
+          ...(slot.open ? { name: slotName(slot.to) } : {}),
+        },
+      });
+    }
+    await tx.numberedSubmissionInvite.update({
+      where: { submissionId }, data: { vacancyCount: plan.slots.length },
+    });
+    await syncNumberedLabels(tx, submissionId);
+    return { vacancyCount: plan.slots.length, removedVacancies: plan.deleteIds.length };
+  });
+}

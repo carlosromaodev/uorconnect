@@ -1,4 +1,4 @@
-import { finalizeNumberedDraft, NumberedInviteError, getNumberedDraft } from "./numbered-submission-invite";
+import { adminResizeNumberedTeam, finalizeNumberedDraft, NumberedInviteError, getNumberedDraft } from "./numbered-submission-invite";
 import { numberedSubmissionInviteRoutes, sendNumberedInviteError } from "./numbered-submission-invite.routes";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -2477,20 +2477,38 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
           return reply.code(404).send({ message: "Submission not found" });
         }
 
-        const normalizedMembers = normalizeTeamMembersInput(members);
+        const isNumberedTeam = Boolean(await prisma.numberedSubmissionInvite.findUnique({
+          where: { submissionId: id }, select: { id: true },
+        }));
 
         try {
-          const team = await replaceSubmissionTeamMembers(env, submission, normalizedMembers);
+          let normalizedMembers = normalizeTeamMembersInput(members);
+          let team: Awaited<ReturnType<typeof buildSubmissionTeamPayload>>;
+          let resized: Awaited<ReturnType<typeof adminResizeNumberedTeam>> | null = null;
+
+          if (isNumberedTeam) {
+            // Numbered teams: removing open "Vaga N" lines reduces the vacancies;
+            // the responsible student and confirmed members are always kept.
+            resized = await adminResizeNumberedTeam(id, members);
+            const saved = await prisma.submission.findUniqueOrThrow({ where: { id }, select: { members: true } });
+            normalizedMembers = normalizeTeamMembersInput(saved.members);
+            team = await buildSubmissionTeamPayload(env, { ...submission, members: saved.members });
+          } else {
+            team = await replaceSubmissionTeamMembers(env, submission, normalizedMembers);
+          }
 
           await recordAdminAudit({
             actorStudentNumber: request.student?.studentNumber,
             action: "submission.team_members_update",
             entityType: "Submission",
             entityId: id,
-            summary: `Lista de membros da candidatura ${submission.referenceCode} atualizada pela administração.`,
+            summary: resized
+              ? `Vagas numeradas da candidatura ${submission.referenceCode} ajustadas pela administração (${resized.vacancyCount} vagas, ${resized.removedVacancies} removidas).`
+              : `Lista de membros da candidatura ${submission.referenceCode} atualizada pela administração.`,
             metadata: {
               members: normalizedMembers,
-              totalMembers: normalizedMembers.length,
+              totalMembers: resized ? team.totalMembers : normalizedMembers.length,
+              ...(resized ? { vacancyCount: resized.vacancyCount, removedVacancies: resized.removedVacancies } : {}),
             },
           });
 
@@ -2498,7 +2516,7 @@ export async function submissionRoutes(app: FastifyInstance, { env }: { env: Ret
             success: true as const,
             members: normalizedMembers.length > 0 ? formatTeamMembersLabel(normalizedMembers) : null,
             membersList: normalizedMembers,
-            teamSize: normalizedMembers.length,
+            teamSize: resized ? team.totalMembers : normalizedMembers.length,
             teamInviteUrl: team.inviteUrl,
             teamJourneyLabel: team.journeyLabel,
             teamTotalMembers: team.totalMembers,
