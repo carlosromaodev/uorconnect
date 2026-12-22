@@ -42,7 +42,7 @@ export default function ExhibitorManual({ project, onExpired }: {
   }
 
   return (
-    <section className="feira-project-section" aria-labelledby={heading}>
+    <section className="feira-project-section ma-manual" data-ready={state.ready} aria-labelledby={heading}>
       <div className="feira-project-team-head">
         <h2 id={heading}><FileText size={19} aria-hidden="true" /> Manual do expositor</h2>
         <span className="feira-project-tag" data-tone={state.ready ? "done" : "neutral"}>

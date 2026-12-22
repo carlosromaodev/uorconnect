@@ -1,0 +1,173 @@
+/* Minha Área: identidade UÓR (teal + laranja), cartões legíveis e progresso visível. */
+.feira-projects {
+  --ma-teal: #223d42;
+  --ma-deep: #14292d;
+  --ma-orange: #fd8305;
+  --ma-orange-ink: #a64f00;
+  --ma-green: #2f7d6c;
+  --ma-green-soft: #e3f2ee;
+  --ma-line: #e6e1d9;
+  --ma-note: #5b6469;
+  --ma-shadow: 0 1px 2px #14292d0d, 0 10px 28px -12px #14292d26;
+}
+
+/* Cabeçalho escuro (lista e detalhe) */
+.ma-hero {
+  position: relative; overflow: hidden; display: grid; gap: 8px;
+  margin: 4px 0 18px; padding: clamp(20px, 4.5vw, 34px);
+  border-radius: 24px; color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, #fd830533 0%, transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, #4aa39133 0%, transparent 60%),
+    linear-gradient(150deg, var(--ma-teal), var(--ma-deep));
+  box-shadow: var(--ma-shadow);
+}
+.ma-hero::after {
+  content: ""; position: absolute; right: -38px; top: -38px; width: 150px; height: 150px;
+  border-radius: 38px; border: 18px solid #ffffff0d; transform: rotate(18deg); pointer-events: none;
+}
+.ma-hero-kicker {
+  display: inline-flex; align-items: center; gap: 7px; width: fit-content;
+  padding: 5px 10px; border-radius: 999px; background: #ffffff14; color: #ffd2a3;
+  font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+}
+.ma-hero h1 {
+  margin: 4px 0 0; font-size: clamp(30px, 6.4vw, 46px); line-height: 1.04;
+  font-weight: 560; letter-spacing: -.045em; overflow-wrap: anywhere; max-width: 22ch;
+}
+.ma-hero > p { margin: 0; max-width: 46ch; color: #d3e0e1; font-size: 14px; line-height: 1.55; }
+.ma-hero-stats, .ma-hero-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; }
+.ma-hero-stats > div, .ma-hero-facts > div {
+  min-width: 0; padding: 10px 12px; border-radius: 14px; background: #ffffff10; border: 1px solid #ffffff17;
+}
+.ma-hero-stats dt, .ma-hero-facts dt { color: #a9c0c2; font-size: 11px; letter-spacing: .02em; }
+.ma-hero-stats dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ma-hero-stats div:first-child dd { color: #ffb366; }
+.ma-hero-facts dd { margin: 3px 0 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.ma-hero .feira-project-actions { margin-top: 4px; }
+.ma-hero .feira-project-tag { border-color: transparent; }
+
+/* Fotografia de perfil: barra compacta */
+.feira-profile-photo { border-color: var(--ma-line); border-radius: 18px; box-shadow: var(--ma-shadow); }
+.feira-avatar { background: #fff0e0; color: var(--ma-orange-ink); border-radius: 50%; }
+
+/* Botões */
+.feira-projects .feira-project-button { border-radius: 12px; font-weight: 550; }
+.feira-projects .feira-project-button.feira-project-button--primary { background: var(--ma-teal); border-color: var(--ma-teal); }
+.feira-projects .feira-project-button.feira-project-button--primary:not(:disabled):hover { background: var(--ma-deep); border-color: var(--ma-deep); }
+
+/* Pesquisa */
+.feira-filter-search > span:last-child, .feira-project-filters select { border-color: var(--ma-line); border-radius: 12px; }
+.feira-filter-search > span:last-child { color: var(--ma-teal); }
+
+/* Cartões da lista */
+.feira-project-cards { gap: 14px; }
+.feira-projects .feira-project-card, .feira-projects .feira-project-card[data-stage="PENDING"] {
+  position: relative; display: flex; flex-direction: column; gap: 10px;
+  padding: 18px 18px 14px; border: 1px solid var(--ma-line); border-radius: 20px;
+  background: #fff; box-shadow: var(--ma-shadow); overflow: hidden;
+}
+.feira-projects .feira-project-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ma-green);
+}
+.feira-projects .feira-project-card[data-stage="PENDING"]::before { background: var(--ma-orange); }
+.feira-projects .feira-project-card[data-stage="REJECTED"]::before { background: #c2463f; }
+.feira-project-card .feira-project-card-head { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; }
+.feira-project-card .feira-project-card-head .feira-project-tag { margin-left: auto; flex: none; }
+.ma-card-symbol {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: #e9f0f0; color: var(--ma-teal);
+}
+[data-feira-theme="negocio"] .ma-card-symbol { background: #fff0e0; color: var(--ma-orange-ink); }
+[data-feira-theme="produto"] .ma-card-symbol { background: #ece9f7; color: #4b3f87; }
+.ma-card-kind { display: grid; min-width: 0; font-size: 12px; font-weight: 600; color: #30383b; line-height: 1.25; }
+.ma-card-kind small { color: var(--ma-note); font-weight: 450; font-size: 11px; letter-spacing: .03em; }
+.feira-projects .feira-project-card h2 { margin: 2px 0 0; font-size: 21px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
+.feira-projects .feira-project-card p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ma-note); }
+.ma-meter { display: grid; gap: 6px; padding: 10px 12px; border-radius: 13px; background: #f6f4f0; }
+.ma-meter-label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ma-note); }
+.ma-meter-label span { display: inline-flex; align-items: center; gap: 5px; }
+.ma-meter-label strong { color: #2a3134; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ma-meter progress, .feira-journey-count progress {
+  display: block; width: 100%; height: 7px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: #e4e0d9;
+}
+.ma-meter progress::-webkit-progress-bar, .feira-journey-count progress::-webkit-progress-bar { background: #e4e0d9; }
+.ma-meter progress::-webkit-progress-value { background: var(--ma-orange); border-radius: 99px; }
+.ma-meter[data-done="true"] progress::-webkit-progress-value, .feira-journey-count progress::-webkit-progress-value { background: var(--ma-green); border-radius: 99px; }
+.ma-meter progress::-moz-progress-bar { background: var(--ma-orange); }
+.ma-meter[data-done="true"] progress::-moz-progress-bar, .feira-journey-count progress::-moz-progress-bar { background: var(--ma-green); }
+.ma-meter-empty { margin: 0; font-size: 12px; color: var(--ma-note); }
+.feira-projects .feira-project-card-foot { margin-top: 2px; padding-top: 12px; border-top: 1px solid #efebe4; }
+
+/* Detalhe */
+.feira-project-detail { gap: 16px; }
+.ma-hero--project { margin-bottom: 0; }
+.feira-projects .feira-project-hero {
+  width: 100%; padding: 16px; display: grid; gap: 12px; justify-items: center;
+  border: 1px solid var(--ma-line); border-radius: 20px; background: #fff; box-shadow: var(--ma-shadow);
+}
+.feira-projects .feira-project-hero .feira-ticket-preview { width: 100%; max-width: 44rem; margin: 0; }
+
+.feira-projects .feira-journey, .feira-projects .feira-project-section {
+  border: 1px solid var(--ma-line); border-radius: 20px; background: #fff; box-shadow: var(--ma-shadow);
+  padding: clamp(16px, 3.4vw, 24px); font-family: inherit; color: #22292c;
+}
+.feira-journey-head { gap: 10px; margin-bottom: 10px; }
+.feira-journey-head > span:first-child { width: 36px; height: 36px; border: 0; border-radius: 11px; background: #e9f0f0; color: var(--ma-teal); }
+.feira-journey-head h2 { font-weight: 600; font-size: clamp(19px, 4vw, 22px); }
+.feira-journey-head > .feira-journey-percent { display: block; width: auto; height: auto; border: 0; border-radius: 0; margin-left: auto; font-size: 20px; font-weight: 650; color: var(--ma-green); font-variant-numeric: tabular-nums; }
+.feira-journey-count { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; color: var(--ma-note); font-size: 12px; }
+.feira-journey-count progress { width: 100%; }
+.feira-journey-count span { display: inline-flex; align-items: center; gap: 5px; }
+.feira-journey-events { margin: 12px 0 0; padding: 0; }
+.feira-journey-events li {
+  grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 7px 0; font-size: 14px; color: #22292c;
+}
+.feira-journey-events li::before { left: 13.5px; top: 0; bottom: 0; border-left: 2px solid #e4e0d9; }
+.feira-journey-events li:first-child::before { top: 50%; }
+.feira-journey-events li:last-child::before { bottom: 50%; height: auto; width: 0; border-bottom: 0; border-radius: 0; }
+.feira-journey-events li[data-stage="done"]::before { border-left-color: #9fd0c4; }
+.feira-journey-events li::after { display: none; }
+.feira-journey-check {
+  position: relative; z-index: 1; width: 28px; height: 28px; margin: 0; align-self: center;
+  border-radius: 50%; background: #fff; border: 2px solid #d9d4cb; color: #7a8286; font-size: 12px; font-weight: 600;
+}
+li[data-stage="done"] > .feira-journey-check { background: var(--ma-green); border-color: var(--ma-green); color: #fff; }
+.feira-journey-events li[data-stage="pending"] .feira-journey-label { color: #5b6469; }
+.feira-journey-events time, .feira-journey-note { font-size: 11px; color: var(--ma-note); text-align: right; white-space: nowrap; }
+.feira-journey-note { padding: 3px 8px; border-radius: 99px; background: #fff3e4; color: var(--ma-orange-ink); }
+.feira-journey-contents { border-top-color: #efebe4; }
+.feira-journey-contents h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ma-note); }
+.feira-journey-tags li { border-radius: 99px; padding: 5px 10px; }
+
+/* Equipa */
+.feira-project-section h2 { font-weight: 600; }
+.feira-project-team-view { max-height: none; margin: 12px 0 14px; }
+.feira-project-team-view li { justify-content: flex-start; gap: 11px; padding: 10px 0; border-bottom-color: #efebe4; }
+.feira-project-team-view li > .feira-project-tag { margin-left: auto; }
+.ma-member-avatar {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: #fff0e0; color: var(--ma-orange-ink); font-size: 13px; font-weight: 650;
+}
+.ma-member-avatar[data-confirmed="true"] { background: #e3f2ee; color: #1f5f51; }
+.ma-member-copy { display: grid; min-width: 0; }
+.ma-member-copy strong { font-size: 14px; font-weight: 550; }
+.ma-member-copy small { color: var(--ma-note); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Manual do expositor em destaque quando disponível */
+.feira-projects .ma-manual[data-ready="true"] {
+  color: #fff; border: 0;
+  background: radial-gradient(100% 120% at 100% 0%, #fd830538, transparent 60%), linear-gradient(150deg, var(--ma-teal), var(--ma-deep));
+}
+.ma-manual[data-ready="true"] h2 { color: #fff; }
+.ma-manual[data-ready="true"] .feira-project-note { color: #d3e0e1; }
+.ma-manual[data-ready="true"] .feira-project-tag { background: #ffffff1a; color: #c6f0e4; border-color: transparent; }
+.feira-projects .ma-manual[data-ready="true"] .feira-project-button--primary { background: var(--ma-orange); border-color: var(--ma-orange); color: #1d1206; }
+.feira-projects .ma-manual[data-ready="true"] .feira-project-button--primary:not(:disabled):hover { background: #ff9a33; border-color: #ff9a33; color: #1d1206; }
+
+@media (max-width: 480px) {
+  .ma-hero-stats dd { font-size: 21px; }
+  .ma-hero-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ma-hero-facts > div:last-child { grid-column: 1 / -1; }
+}

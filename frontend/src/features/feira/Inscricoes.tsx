@@ -11,6 +11,7 @@ import { FairTicketActions, FairTicketPreview } from "@/pages/FairTicket";
 import { canManageProjectInvites } from "./project-invite";
 import "./meus-projetos.css";
 import "./feira-options-motion.css";
+import "./minha-area.css";
 
 const listPath = "/minha-area";
 const cleanSearch = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-AO").trim();
@@ -44,6 +45,20 @@ function RoleTag({ responsible }: { responsible: boolean }) {
   return <span className="feira-project-tag" data-tone={responsible ? "owner" : "member"}>
     <Icon size={15} aria-hidden="true" />{responsible ? "Responsável" : "Membro da equipa"}
   </span>;
+}
+
+const initialsOf = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase("pt-AO") || "?";
+
+function TeamMeter({ confirmed, total }: { confirmed: number; total: number }) {
+  if (total <= 0) return <p className="ma-meter-empty">Sem membros adicionais</p>;
+  const done = confirmed >= total;
+  return <div className="ma-meter" data-done={done}>
+    <div className="ma-meter-label">
+      <span><UsersRound size={14} aria-hidden="true" /> Equipa</span>
+      <strong>{confirmed}/{total} confirmados</strong>
+    </div>
+    <progress value={Math.min(confirmed, total)} max={total} aria-label={`${confirmed} de ${total} membros confirmados`} />
+  </div>;
 }
 
 function JourneyAvatar({ name, url }: { name: string; url: string | null }) {
@@ -153,19 +168,22 @@ function ProjectJourney({ project, receipt }: { project: StudentOwnedSubmissionL
   const completed = steps.filter(({ done }) => done).length;
   const competition = receipt.type === "PROJECT" && !["negocio", "produto"].includes(cleanSearch(receipt.area || ""));
   return <section aria-labelledby={title} className="feira-journey">
-    <div className="feira-journey-head"><span aria-hidden="true"><Hexagon size={23} /></span><h2 id={title}>Percurso do projecto</h2></div>
+    <div className="feira-journey-head">
+      <span aria-hidden="true"><Hexagon size={21} /></span>
+      <h2 id={title}>Percurso do projecto</h2>
+      <span className="feira-journey-percent">{completed * 25}%</span>
+    </div>
     <div className="feira-journey-count">
-      <CheckCircle2 size={16} aria-hidden="true" /><span>{completed} de 4</span>
       <progress value={completed} max={4} aria-label="Etapas concluídas" />
-      <span>{completed * 25}%</span>
+      <span><CheckCircle2 size={14} aria-hidden="true" /> {completed} de 4 etapas concluídas</span>
     </div>
     <ol className="feira-journey-events">
-      {steps.map(({ label, done, at, note }) => <li key={label} data-stage={done ? "done" : "pending"}>
-        <span className={done ? "feira-journey-check" : "feira-journey-check !bg-transparent border border-[#a5a8a9]"} aria-hidden="true">{done && <Check size={11} />}</span>
-        <span className={done ? undefined : "text-[#5c6264]"}>{label}</span>
+      {steps.map(({ label, done, at, note }, index) => <li key={label} data-stage={done ? "done" : "pending"}>
+        <span className="feira-journey-check" aria-hidden="true">{done ? <Check size={13} strokeWidth={3} /> : index + 1}</span>
+        <span className="feira-journey-label">{label}</span>
         {done && <span className="sr-only">Concluída</span>}
         {done && at && !Number.isNaN(Date.parse(at)) && <time dateTime={at}>{formatDate(at)}</time>}
-        {!done && <span className="text-right text-[11px] text-[#61676a]">{note}</span>}
+        {!done && <span className="feira-journey-note">{note}</span>}
       </li>)}
     </ol>
     <div className="feira-journey-contents">
@@ -237,15 +255,23 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
   const canManage = receipt.viewerRole === "RESPONSAVEL" && receipt.canManageSubmission === true && canManageProjectInvites(project);
   return (
     <article className="feira-project-detail" data-feira-theme={cfg.palette}>
-      <div className="feira-project-hero">
-        <h1 className="sr-only">{receipt.name}</h1>
-        <FairTicketPreview key={receipt.id} ticket={receipt} />
+      <header className="ma-hero ma-hero--project">
+        <span className="ma-hero-kicker"><cfg.icon size={15} aria-hidden="true" />{receipt.typeLabel} · {receipt.referenceCode}</span>
+        <h1>{receipt.name}</h1>
         <div className="feira-project-actions">
           <StatusTag status={receipt.status} label={receipt.statusLabel} />
           <RoleTag responsible={receipt.viewerRole === "RESPONSAVEL"} />
         </div>
+        <dl className="ma-hero-facts">
+          <div><dt>Área</dt><dd>{receipt.area || "Não indicada"}</dd></div>
+          <div><dt>Equipa</dt><dd>{total > 0 ? `${confirmed}/${total} confirmados` : "Só tu"}</dd></div>
+          <div><dt>Submetido</dt><dd>{formatDate(receipt.createdAt)}</dd></div>
+        </dl>
+      </header>
+      <section className="feira-project-hero" aria-label="Comprovativo de inscrição">
+        <FairTicketPreview key={receipt.id} ticket={receipt} />
         <FairTicketActions key={receipt.id} receipt={receipt} />
-      </div>
+      </section>
       <ProjectJourney project={project} receipt={receipt} />
       <section className="feira-project-section">
         <div className="feira-project-team-head">
@@ -256,7 +282,11 @@ function ProjectDetail({ id, project, onTeamUpdated, onExpired }: {
           <ul className="feira-project-team-view">
             {team.map((member) => (
               <li key={member.id}>
-                <strong>{member.name}</strong>
+                <span className="ma-member-avatar" data-confirmed={member.confirmed || member.isResponsible} aria-hidden="true">{initialsOf(member.studentName || member.name)}</span>
+                <span className="ma-member-copy">
+                  <strong>{member.name}</strong>
+                  <small>{member.isExternal ? member.externalOrganization || "Participante externo" : member.studentCourse || (member.expectedStudentNumber ? `Nº ${member.expectedStudentNumber}` : "Estudante")}</small>
+                </span>
                 <span className="feira-project-tag" data-tone={member.isResponsible ? "owner" : member.confirmed ? "done" : member.isExternal ? "member" : "pending"}>
                   {member.isResponsible ? <ShieldCheck size={14} aria-hidden="true" /> : member.confirmed ? <CheckCircle2 size={14} aria-hidden="true" /> : member.isExternal ? null : <Clock3 size={14} aria-hidden="true" />}
                   {member.isResponsible ? "Responsável" : member.confirmed ? "Confirmado" : member.isExternal ? "Externo" : "Pendente"}
@@ -339,13 +369,16 @@ export default function Inscricoes() {
     <section className="feira-projects">
       <Link to={backPath} className="feira-back"><ArrowLeft size={16} aria-hidden="true" /> {projectId ? "Meus projectos" : "Inscrição na feira"}</Link>
       {!projectId && (
-        <div className="feira-projects-title">
-          <div>
-            <span className="feira-project-eyebrow"><ClipboardList size={16} aria-hidden="true" /> Minha área</span>
-            <h1>Meus projectos</h1>
-            <p>Consulta as tuas candidaturas e acompanha a confirmação da equipa.</p>
-          </div>
-        </div>
+        <header className="ma-hero">
+          <span className="ma-hero-kicker"><ClipboardList size={15} aria-hidden="true" /> Minha área</span>
+          <h1>Meus projectos</h1>
+          <p>Consulta as tuas candidaturas e acompanha a confirmação da equipa.</p>
+          {items && !error && items.length > 0 && <dl className="ma-hero-stats">
+            <div><dt>Projectos</dt><dd>{items.length}</dd></div>
+            <div><dt>Aprovados</dt><dd>{items.filter((item) => item.status === "APPROVED").length}</dd></div>
+            <div><dt>Em análise</dt><dd>{items.filter((item) => item.status === "PENDING").length}</dd></div>
+          </dl>}
+        </header>
       )}
       {!projectId && items && !error && <ProfilePhoto onExpired={() => returnToLogin(pathname + search)} />}
       {error ? (
@@ -395,12 +428,14 @@ export default function Inscricoes() {
             const cfg = category[item.type] ?? fallbackCategory;
             return (
               <article key={item.id} className="feira-project-card" data-feira-theme={cfg.palette} data-stage={item.status}>
-                <h2 className="sr-only">{item.name}</h2>
-                <FairTicketPreview key={item.id} ticket={item} />
                 <div className="feira-project-card-head">
+                  <span className="ma-card-symbol" aria-hidden="true"><cfg.icon size={20} /></span>
+                  <span className="ma-card-kind">{item.typeLabel}<small>{item.referenceCode}</small></span>
                   <StatusTag status={item.status} label={item.statusLabel} />
                 </div>
+                <h2>{item.name}</h2>
                 <p>{item.description || (item.viewerRole === "RESPONSAVEL" ? "Candidatura submetida por ti." : "Fazes parte desta equipa.")}</p>
+                <TeamMeter confirmed={item.teamConfirmedMembers} total={item.teamTotalMembers} />
                 <div className="feira-project-card-foot">
                   <RoleTag responsible={item.viewerRole === "RESPONSAVEL"} />
                   <div className="feira-project-card-actions">
