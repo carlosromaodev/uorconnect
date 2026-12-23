@@ -10,7 +10,7 @@ const IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DOCUMENT_MIME_TYPES = new Set(["application/pdf"]);
 const PUBLIC_MEDIA_PREFIX = "/api/media/files";
 const BACKEND_MEDIA_PREFIX = "/media/files";
-const PRIVATE_PURPOSES = new Set(["course-payment-proofs", "submission-payment-proofs"]);
+const PRIVATE_PURPOSES = new Set(["course-payment-proofs", "submission-payment-proofs", "exhibitor-message-proofs"]);
 
 type StoreMediaOptions = {
   purpose: string;

@@ -84,6 +84,13 @@ async function collectReferencedMediaUrls() {
     addStoredMediaUrlsFromText(referenced, item.heroFloatingIconsJson);
   });
 
+  const [messageOrders, memories] = await Promise.all([
+    prisma.exhibitorMessageOrder.findMany({ where: { proofUrl: { not: null } }, select: { proofUrl: true } }),
+    prisma.fairMemory.findMany({ select: { mediaUrl: true } }),
+  ]);
+  messageOrders.forEach((item) => addStoredMediaUrl(referenced, item.proofUrl));
+  memories.forEach((item) => addStoredMediaUrl(referenced, item.mediaUrl));
+
   return referenced;
 }
 

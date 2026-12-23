@@ -195,7 +195,7 @@ function normalizeSearch(value?: string | null) {
   return value?.trim().toLowerCase() ?? "";
 }
 
-function normalizeSender(value: string) {
+export function normalizeSender(value: string) {
   return value.trim().toUpperCase().replace(/\s+/g, " ");
 }
 
@@ -207,7 +207,7 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function sendWithBackoff<T extends { ok: boolean }>(operation: () => Promise<T>, attempts = 3) {
+export async function sendWithBackoff<T extends { ok: boolean }>(operation: () => Promise<T>, attempts = 3) {
   let lastResult: T | null = null;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     lastResult = await operation();
@@ -222,7 +222,7 @@ function countUrls(value: string) {
   return value.match(/https?:\/\/|wa\.me\/|chat\.whatsapp\.com/gi)?.length ?? 0;
 }
 
-function validateSmsMessagePolicy(message: string) {
+export function validateSmsMessagePolicy(message: string) {
   const normalized = normalizeMessage(message);
 
   if (countUrls(normalized) > SMS_POLICY.maxUrlsPerMessage) {
@@ -241,7 +241,7 @@ function validateSmsVolumePolicy(totalRecipients: number, maxRecipients: number)
   return `Por política de segurança, este envio SMS está limitado a ${maxRecipients} destinatários por campanha. Segmenta a audiência e envia em lotes menores.`;
 }
 
-function normalizePhoneForOmbala(value?: string | null): { phone: string; providerTo: string } | null {
+export function normalizePhoneForOmbala(value?: string | null): { phone: string; providerTo: string } | null {
   if (!value) return null;
 
   const digits = value.replace(/\D/g, "");
@@ -334,7 +334,7 @@ function pickString(value: unknown) {
   return typeof value === "string" ? value : null;
 }
 
-function stringifyProviderPayload(payload: unknown) {
+export function stringifyProviderPayload(payload: unknown) {
   try {
     return JSON.stringify(payload);
   } catch {
@@ -342,7 +342,7 @@ function stringifyProviderPayload(payload: unknown) {
   }
 }
 
-function extractProviderMessageId(payload: unknown): string | null {
+export function extractProviderMessageId(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
 
   const record = payload as Record<string, unknown>;
@@ -1142,7 +1142,7 @@ function applyOperationalSmsEligibility(candidates: SmsCandidate[]) {
   };
 }
 
-class OmbalaClient {
+export class OmbalaClient {
   constructor(private readonly env: Env) {}
 
   private get baseUrl() {

@@ -2695,3 +2695,122 @@ model MoodleSyncRun {
   @@index([status, leaseUntil, createdAt])
   @@index([studentId, connectionGeneration, snapshotVersion])
 }
+
+/// Preço, referência e estado das mensagens que os expositores pagam.
+model ExhibitorMessageConfig {
+  key                    String   @id @default("default")
+  isOpen                 Boolean  @default(false)
+  smsUnitPrice           Int?
+  whatsappUnitPrice      Int?
+  paymentReference       String   @default("10.116")
+  paymentPhone           String   @default("937624785")
+  updatedByStudentNumber String?
+  updatedAt              DateTime @default(now()) @updatedAt
+}
+
+/// Pedido de mensagem paga: AWAITING_PROOF, PENDING_REVIEW, PROOF_REJECTED, MESSAGE_REJECTED, APPROVED, SENDING, SENT, PARTIAL, FAILED, CANCELLED.
+model ExhibitorMessageOrder {
+  id                      Int       @id @default(autoincrement())
+  code                    String    @unique
+  submissionId            Int
+  studentId               Int
+  studentNumber           String
+  channel                 String
+  message                 String
+  audienceJson            String
+  sendWhen                String    @default("NOW")
+  sendAt                  DateTime?
+  recipientCount          Int
+  unitCount               Int
+  unitPrice               Int
+  totalAmount             Int
+  paymentReference        String
+  paymentPhone            String
+  status                  String    @default("AWAITING_PROOF")
+  proofUrl                String?
+  proofName               String?
+  proofSubmittedAt        DateTime?
+  paymentConfirmedAt      DateTime?
+  reviewedAt              DateTime?
+  reviewedByStudentNumber String?
+  reviewNote              String?
+  sendError               String?
+  successCount            Int       @default(0)
+  failedCount             Int       @default(0)
+  sentAt                  DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @default(now()) @updatedAt
+  deliveries              ExhibitorMessageDelivery[]
+
+  @@index([submissionId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ExhibitorMessageDelivery {
+  id           Int                   @id @default(autoincrement())
+  order        ExhibitorMessageOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId      Int
+  studentId    Int
+  status       String
+  errorMessage String?
+  createdAt    DateTime              @default(now())
+
+  @@unique([orderId, studentId])
+}
+
+/// Dados da feira que a administração muda: "event" e "phases".
+model FairSetting {
+  key                    String   @id
+  valueJson              String
+  updatedByStudentNumber String?
+  updatedAt              DateTime @default(now()) @updatedAt
+}
+
+/// Bolsa de projetos: saldo fictício de cada conta.
+model FairWallet {
+  studentId Int      @id
+  balance   Int
+  isTeacher Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+model FairInvestment {
+  id           Int      @id @default(autoincrement())
+  studentId    Int
+  submissionId Int
+  amount       Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  @@unique([studentId, submissionId])
+  @@index([submissionId])
+}
+
+/// Memorial de cada projeto: PENDING, APPROVED ou REJECTED.
+model FairMemory {
+  id                      Int       @id @default(autoincrement())
+  submissionId            Int
+  studentId               Int
+  moment                  String
+  caption                 String    @default("")
+  mediaUrl                String
+  status                  String    @default("PENDING")
+  points                  Int       @default(0)
+  reviewNote              String?
+  reviewedAt              DateTime?
+  reviewedByStudentNumber String?
+  createdAt               DateTime  @default(now())
+
+  @@index([submissionId, status])
+  @@index([status, createdAt])
+}
+
+/// Resposta da equipa a um comentário.
+model FairCommentReply {
+  commentId Int      @id
+  studentId Int
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}

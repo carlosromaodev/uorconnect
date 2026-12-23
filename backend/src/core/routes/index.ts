@@ -23,6 +23,8 @@ import { validationRoutes } from "../../modules/validation/http/validation.route
 import { auditRoutes } from "../../modules/audit/http/audit.routes";
 import { teamCredentialsRoutes } from "../../modules/team-credentials/http/team-credentials.routes";
 import { adminTasksRoutes } from "../../modules/admin-tasks/http/admin-tasks.routes";
+import { exhibitorMessagesRoutes } from "../../modules/exhibitor-messages/http/exhibitor-messages.routes";
+import { fairRoutes } from "../../modules/fair/http/fair.routes";
 import { mediaRoutes } from "../../modules/media/http/media.routes";
 import { passportRoutes } from "../../modules/passport/http/passport.routes";
 import { trainersRoutes } from "../../modules/trainers/http/trainers.routes";
@@ -114,6 +116,8 @@ export function registerRoutes(app: FastifyInstance, env: Env, deps?: AppDepende
   app.register(trainersRoutes, { prefix: "/trainers", env });
   app.register(teamCredentialsRoutes, { prefix: "/team-credentials", env });
   app.register(adminTasksRoutes, { prefix: "/admin-tasks", env });
+  app.register(exhibitorMessagesRoutes, { prefix: "/exhibitor-messages", env });
+  app.register(fairRoutes, { prefix: "/fair", env });
   app.register(platformContextRoutes, { prefix: "/student", context: "student" });
   app.register(platformContextRoutes, { prefix: "/events", context: "events" });
   app.register(platformContextRoutes, { prefix: "/direction", context: "direction" });
