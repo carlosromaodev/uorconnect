@@ -1183,3 +1183,4 @@ body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
 .vle ul li{display:block}.vle ul li b{margin-right:6px}
 .abre{min-height:80vh;min-height:80dvh;display:grid;place-content:center;justify-items:center;gap:18px;color:var(--mut);font-size:15px}.abre p{margin:0}
 body:has(.abre) #bar{visibility:hidden}
+.mza.so{grid-column:1/-1}
