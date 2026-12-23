@@ -28,5 +28,5 @@ async function leSess(){
 (async()=>{
   await Promise.all([lePub(),leSess()]);
   if(!B.fair)throw 0;
-  for(const s of["gestao.js","app.js","inscrever.js","expositor.js","admin.js","fim.js"])await new Promise((k,n)=>{const e=document.createElement("script");e.src=s+(window.VER?"?"+VER:"");e.onload=k;e.onerror=n;document.body.append(e)});
+  for(const s of["gestao.js","app.js","inscrever.js","filtro.js","expositor.js","admin.js","mais.js","fim.js"])await new Promise((k,n)=>{const e=document.createElement("script");e.src=s+(window.VER?"?"+VER:"");e.onload=k;e.onerror=n;document.body.append(e)});
 })().catch(()=>{document.getElementById("main").innerHTML='<div class="w hd"><h1>Não conseguimos abrir a app</h1><p class="m" style="margin:12px 0 20px">Verifica a ligação à internet e tenta outra vez.</p><button class="bt" onclick="location.reload()">Tentar outra vez</button></div>'});

@@ -5,6 +5,7 @@ import { prisma } from "../../../shared/prisma";
 import { authGuard } from "../../auth/http/auth.middleware";
 import { adminGuard, setDefaultAdminPermission } from "../../auth/http/admin.middleware";
 import { applyProfileCommunicationConsent } from "../../communication/audience";
+import { loadFilteredStudentCandidates, studentFilterSchema } from "../../communication/student-filter";
 import {
   buildCampaignApprovalToken,
   isCampaignApprovalRequired,
@@ -25,6 +26,7 @@ const smsAudienceTypeSchema = z.enum([
   "COURSE_OR_EXHIBITORS",
   "WINNERS",
   "SELECTED_STUDENTS",
+  "STUDENT_FILTER",
 ]);
 
 const smsContextAutomationEventKeys = [
@@ -41,6 +43,7 @@ const smsContextAutomationEventKeySchema = z.enum(smsContextAutomationEventKeys)
 
 const smsAudienceSchema = z.object({
   type: smsAudienceTypeSchema,
+  studentFilter: studentFilterSchema.optional(),
   studentClassCodes: z.array(z.string().trim().min(1).max(40)).max(200).optional(),
   studentCourses: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
   courseIds: z.array(z.coerce.number().int().positive()).max(100).optional(),
@@ -916,6 +919,8 @@ async function resolveAudienceCandidates(audience: SmsAudienceInput) {
       return loadSubmissionCandidates({ onlyWinners: true });
     case "SELECTED_STUDENTS":
       return loadSelectedStudentCandidates(audience);
+    case "STUDENT_FILTER":
+      return loadFilteredStudentCandidates(audience.studentFilter);
     default:
       return [];
   }
@@ -947,6 +952,8 @@ function audienceTypeLabel(type: z.infer<typeof smsAudienceTypeSchema>) {
       return "Vencedores";
     case "SELECTED_STUDENTS":
       return "Selecionados manualmente";
+    case "STUDENT_FILTER":
+      return "Curso, ano e turma";
     default:
       return type;
   }

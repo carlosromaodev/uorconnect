@@ -7,25 +7,22 @@ import { recordAdminAudit } from "../../audit/application/audit.service";
 import { adminGuard, setDefaultAdminPermission } from "../../auth/http/admin.middleware";
 import { authGuard } from "../../auth/http/auth.middleware";
 import { resolveStoredMediaFile, storeMediaDataUrl } from "../../media/application/media-storage";
+import { loadFilterCells, loadReachableStudents, matchesStudentFilter, type StudentFilter, studentFilterSchema } from "../../communication/student-filter";
 import { normalizeSender, OmbalaClient, sendWithBackoff, validateSmsMessagePolicy } from "../../sms/http/sms.routes";
 import { sendOperationalWhatsApp } from "../../whatsapp/http/whatsapp.routes";
 import {
-  type AudienceGroup,
-  matchesAudience,
   type MessageChannel,
-  normalizeAngolanPhone,
   quoteMessage,
   renderExhibitorMessage,
 } from "../application/message-cost";
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
 const projectQuery = z.object({ submissionId: z.coerce.number().int().positive() });
-const groupSchema = z.object({ course: z.string().min(1).max(200), classCode: z.string().max(80).nullable().optional() });
 const draftSchema = z.object({
   submissionId: z.number().int().positive(),
   channel: z.enum(["SMS", "WHATSAPP"]),
   message: z.string().trim().min(10).max(480),
-  groups: z.array(groupSchema).min(1).max(400),
+  filter: studentFilterSchema,
   sendWhen: z.enum(["NOW", "TOMORROW"]).default("NOW"),
 });
 const proofSchema = z.object({
@@ -63,35 +60,16 @@ async function exhibitorProject(submissionId: number, student: { id: number }) {
   });
 }
 
-/** Quem autorizou este canal no perfil e tem telemóvel válido. Um telefone conta uma vez. */
-async function consentingPeople(channel: MessageChannel) {
-  const students = await prisma.student.findMany({
-    where: {
-      deletedAt: null,
-      phone: { not: null },
-      profileExtra: channel === "SMS" ? { consentSms: true } : { consentWhatsapp: true },
-    },
-    select: { id: true, studentNumber: true, name: true, course: true, classCode: true, phone: true },
-    orderBy: { id: "asc" },
-  });
-  const seen = new Set<string>();
-  return students.flatMap((student) => {
-    const phone = normalizeAngolanPhone(student.phone);
-    if (!phone || seen.has(phone)) return [];
-    seen.add(phone);
-    return [{ ...student, phone }];
-  });
-}
-
-const audienceFor = async (channel: MessageChannel, groups: AudienceGroup[]) =>
-  (await consentingPeople(channel)).filter((person) => matchesAudience(person, groups));
+const audienceFor = async (filter: StudentFilter) =>
+  (await loadReachableStudents()).filter((person) => matchesStudentFilter(person, filter));
+const storedFilter = (order: { audienceJson: string }) => studentFilterSchema.parse(JSON.parse(order.audienceJson));
 
 const loadOrder = (id: number) => prisma.exhibitorMessageOrder.findUniqueOrThrow({ where: { id } });
 type Order = Awaited<ReturnType<typeof loadOrder>>;
 
 function serialize(order: Order) {
   const { proofUrl, audienceJson, studentId: _studentId, studentNumber: _number, reviewedByStudentNumber: _reviewer, ...rest } = order;
-  return { ...rest, hasProof: Boolean(proofUrl), groups: JSON.parse(audienceJson) as AudienceGroup[] };
+  return { ...rest, hasProof: Boolean(proofUrl), filter: storedFilter({ audienceJson }) };
 }
 
 const actor = (request: FastifyRequest) => request.student?.studentNumber ?? `jury-${request.jury?.id ?? 0}`;
@@ -124,8 +102,7 @@ export async function deliverOrder(env: Env, id: number, log: FastifyInstance["l
       return;
     }
     const done = new Set(order.deliveries.map((delivery) => delivery.studentId));
-    // Volta a ler as autorizações: quem as retirou entretanto não recebe.
-    const people = (await audienceFor(channel, JSON.parse(order.audienceJson)))
+    const people = (await audienceFor(storedFilter(order)))
       .filter((person) => !done.has(person.id))
       .slice(0, Math.max(0, order.recipientCount - done.size));
     for (const person of people) {
@@ -185,37 +162,12 @@ export async function exhibitorMessagesRoutes(app: FastifyInstance, opts: { env:
       return { isOpen: isOpen && (smsUnitPrice !== null || whatsappUnitPrice !== null), smsUnitPrice, whatsappUnitPrice, paymentReference, paymentPhone };
     });
 
-    /* Totais por curso e turma. Nunca saem nomes, números nem telefones. */
+    /* Totais por universidade, curso, ano e turma. */
     own.get("/audience", { schema: { querystring: projectQuery } }, async (request, reply) => {
       const { submissionId } = request.query as z.infer<typeof projectQuery>;
       const project = await exhibitorProject(submissionId, request.student!);
       if (project?.status !== "APPROVED") return reply.code(403).send({ message: "As mensagens abrem quando o projeto for aprovado." });
-      const [students, sms, whatsapp] = await Promise.all([
-        prisma.student.findMany({
-          where: { deletedAt: null, course: { not: null } },
-          select: { course: true, classCode: true, phone: true, institutionCode: true },
-        }),
-        consentingPeople("SMS"),
-        consentingPeople("WHATSAPP"),
-      ]);
-      const key = (person: { course: string | null; classCode: string | null }) => `${person.course?.trim()}|${person.classCode?.trim() ?? ""}`;
-      const groups = new Map<string, { course: string; classCode: string; institution: string; registered: number; phones: number; sms: number; whatsapp: number }>();
-      for (const student of students) {
-        const course = student.course?.trim();
-        if (!course) continue;
-        const group = groups.get(key(student))
-          ?? { course, classCode: student.classCode?.trim() ?? "", institution: student.institutionCode, registered: 0, phones: 0, sms: 0, whatsapp: 0 };
-        group.registered += 1;
-        if (normalizeAngolanPhone(student.phone)) group.phones += 1;
-        groups.set(key(student), group);
-      }
-      for (const [people, field] of [[sms, "sms"], [whatsapp, "whatsapp"]] as const) {
-        for (const person of people) {
-          const group = groups.get(key(person));
-          if (group) group[field] += 1;
-        }
-      }
-      return { groups: [...groups.values()].sort((a, b) => a.course.localeCompare(b.course, "pt") || a.classCode.localeCompare(b.classCode, "pt")) };
+      return loadFilterCells();
     });
 
     const prepare = async (request: FastifyRequest) => {
@@ -229,8 +181,8 @@ export async function exhibitorMessagesRoutes(app: FastifyInstance, opts: { env:
       if (!config.isOpen || unitPrice === null) return fail(409, "Este canal ainda não está aberto.");
       const policy = validateSmsMessagePolicy(body.message);
       if (policy) return fail(400, policy);
-      const people = await audienceFor(body.channel, body.groups);
-      if (!people.length) return fail(400, "Ninguém deste grupo autorizou mensagens por este canal.");
+      const people = await audienceFor(body.filter);
+      if (!people.length) return fail(400, "Ninguém deste grupo tem um telemóvel válido.");
       return { ok: true as const, body, config, unitPrice, quote: quoteMessage({ channel: body.channel, message: body.message, people, unitPrice }) };
     };
 
@@ -253,7 +205,7 @@ export async function exhibitorMessagesRoutes(app: FastifyInstance, opts: { env:
         data: {
           code: `MSG-${randomInt(10_000_000, 100_000_000)}`,
           submissionId: body.submissionId, studentId: request.student!.id, studentNumber: request.student!.studentNumber,
-          channel: body.channel, message: body.message, audienceJson: JSON.stringify(body.groups), sendWhen: body.sendWhen,
+          channel: body.channel, message: body.message, audienceJson: JSON.stringify(body.filter), sendWhen: body.sendWhen,
           recipientCount: quote.recipients, unitCount: quote.units, unitPrice, totalAmount: quote.total,
           paymentReference: config.paymentReference, paymentPhone: config.paymentPhone,
         },
@@ -309,7 +261,7 @@ export async function exhibitorMessagesRoutes(app: FastifyInstance, opts: { env:
       const policy = validateSmsMessagePolicy(message);
       if (policy) return reply.code(400).send({ message: policy });
       const channel = order.channel as MessageChannel;
-      const people = (await audienceFor(channel, JSON.parse(order.audienceJson))).slice(0, order.recipientCount);
+      const people = (await audienceFor(storedFilter(order))).slice(0, order.recipientCount);
       if (quoteMessage({ channel, message, people, unitPrice: order.unitPrice }).total > order.totalAmount) {
         return reply.code(400).send({ message: "O novo texto custa mais do que pagaste. Encurta-o." });
       }
@@ -354,6 +306,8 @@ export async function exhibitorMessagesRoutes(app: FastifyInstance, opts: { env:
       });
       return config;
     });
+
+    admin.get("/admin/audience", async () => loadFilterCells());
 
     admin.get("/admin/orders", async () => {
       const orders = await prisma.exhibitorMessageOrder.findMany({

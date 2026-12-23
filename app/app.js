@@ -3,7 +3,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 /* ── estado ── no telemóvel só ficam gostos de apresentação e rascunhos; o resto vem do servidor ── */
-const S0={saved:[],som:true,cv:null,cvd:{},bv:0,sm:null,cp:{st:0,ch:"SMS",g:[],m:"",q:"ja"},cl:{}};
+const S0={saved:[],som:true,cv:null,cvd:{},bv:0,sm:null,cp:{st:0,ch:"SMS",f:{i:[],c:[],a:[],t:[]},m:"",q:"ja"},cl:{}};
 let S;try{S={...structuredClone(S0),...JSON.parse(localStorage.getItem("uor-app-1")||"{}")}}catch{S=structuredClone(S0)}
 const keep=()=>{try{localStorage.setItem("uor-app-1",JSON.stringify(Object.fromEntries(Object.keys(S0).map(k=>[k,S[k]]))))}catch{}};
 const ui={a:"Todas",o:"dest",v:"montra",d:1,t:"Tudo",k:[1,1,1],ed:null};let novo=0,EU=0;
@@ -259,7 +259,7 @@ const LK=k=>(ui.L??={})[k]??={f:"",q:"",fs:{},o:"",pg:0,pp:10,sel:null};
 /* ── fichas com os campos da base de dados ── a estrutura é a real, as pessoas são fictícias ── */
 const TNO={M:"Manhã",T:"Tarde",N:"Noite"},tnD=t=>{const m=/^T.*?([MTN])[A-C]?$/.exec(t||"")||/_([MTN])\d$/.exec(t||"");return m?TNO[m[1]]:""};
 const lst=k=>GL[k]?.l?GL[k].l():[],hx=c=>/^#[0-9a-f]{6}$/i.test(c)?c:"#14171c";
-const vaz=t=>t?E(t):`<span class="m">Por preencher</span>`,AUT=[["consentSms","Receber avisos por SMS","Quando os pontos dobram, quando a tua sessão começa e convites das equipas."],["consentWhatsapp","Receber avisos por WhatsApp","As mesmas mensagens, pelo WhatsApp da UOR Connect."],["consentPublicProfile","Mostrar o perfil a outros visitantes","Aparece o teu nome, o curso e o que escreveste sobre ti."],["consentSocialLinks","Mostrar as redes sociais no perfil","Só aparecem a quem abre o teu perfil."],["consentPhotoCredential","Usar a fotografia no passe","Aparece no passe que mostras à entrada."]];
+const vaz=t=>t?E(t):`<span class="m">Por preencher</span>`,AUT=[["consentPublicProfile","Mostrar o perfil a outros visitantes","Aparece o teu nome, o curso e o que escreveste sobre ti."],["consentSocialLinks","Mostrar as redes sociais no perfil","Só aparecem a quem abre o teu perfil."],["consentPhotoCredential","Usar a fotografia no passe","Aparece no passe que mostras à entrada."]];
 /* a inscrição: valor e conta vêm da configuração do servidor */
 const kz=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g," ")+" Kz",mil=n=>String(n).replace(/\B(?=(\d{3})+$)/g," ");
 const RGI=()=>{const c=B.cfg||{};return{v:+String(c.paymentAmount||"").replace(/[.,]\d{2}(?=\D|$)/,"").replace(/\D/g,"")||0,i:c.iban||"",t:c.accountName||"",tx:c.paymentInstructions||"",g1:c.projectCommunityUrl||"",g2:c.businessCommunityUrl||"",g3:c.productCommunityUrl||"",p:c.paymentRequired===false?"gratis":"paga"}};

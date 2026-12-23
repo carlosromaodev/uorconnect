@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesAudience, normalizeAngolanPhone, quoteMessage, renderExhibitorMessage, smsParts } from "./message-cost";
+import { normalizeAngolanPhone, quoteMessage, renderExhibitorMessage, smsParts } from "./message-cost";
 
 describe("mensagens pagas dos expositores", () => {
   it("troca os campos e usa só o primeiro nome", () => {
@@ -21,11 +21,5 @@ describe("mensagens pagas dos expositores", () => {
     expect(normalizeAngolanPhone("+244 923 000 118")).toBe("923000118");
     expect(normalizeAngolanPhone("222 000 000")).toBeNull();
     expect(normalizeAngolanPhone(null)).toBeNull();
-  });
-  it("escolhe por curso inteiro ou por turma", () => {
-    const person = { course: "Direito", classCode: "TDM" };
-    expect(matchesAudience(person, [{ course: "Direito" }])).toBe(true);
-    expect(matchesAudience(person, [{ course: "Direito", classCode: "TDN" }])).toBe(false);
-    expect(matchesAudience({ course: "Direito", classCode: null }, [{ course: "Direito", classCode: "" }])).toBe(true);
   });
 });

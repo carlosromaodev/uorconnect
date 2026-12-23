@@ -34,6 +34,13 @@ async function main() {
   for (const [studentNumber, name] of Object.entries(names)) {
     await prisma.student.create({ data: { studentNumber, name, course: studentNumber === "10010002" ? "Direito" : "Engenharia Informática e Comunicações", classCode: "TDM", phone: `9230${studentNumber.slice(3)}`, profileExtra: { create: { consentSms: true, consentWhatsapp: true } } } as never });
   }
+  // pessoas inventadas, para o filtro por curso, ano e turma ter o que cruzar
+  const courses = ["Engenharia Informática", "Direito", "Gestão de Empresas", "Psicologia", "Arquitetura e Urbanismo", "Contabilidade e Auditoria", "Enfermagem", "Economia", "Ciência da Computação"];
+  await prisma.student.createMany({ data: Array.from({ length: 180 }, (_, i) => ({
+    studentNumber: String(20250000 + i), name: `Estudante Inventado ${i + 1}`, course: i % 23 === 0 ? null : courses[(i * i) % courses.length],
+    classCode: i % 17 === 0 ? null : `T${"ABCD"[i % 4]}${(i % 5) + 1}`, curricularYear: i % 9 === 0 ? null : String((i % 5) + 1),
+    institutionCode: i % 7 === 0 ? "ISPTEC" : "UOR", phone: i % 6 === 0 ? null : `92${String(4000000 + i)}`,
+  })) as never });
   await prisma.adminAuthorizedStudent.create({ data: { studentNumber: "10010009", team: "Direção", role: "SUPER_ADMIN", permissions: "ALL" } as never });
 
   http.createServer(async (request, response) => {

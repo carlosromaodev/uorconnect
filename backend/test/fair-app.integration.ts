@@ -86,7 +86,7 @@ async function main() {
     return { status: response.statusCode, body, headers: response.headers };
   };
   const M = "/exhibitor-messages";
-  const draft = { submissionId: project.id, channel: "SMS", message: "Olá {nome}, visita a nossa banca na feira.", groups: [{ course: "Direito" }], sendWhen: "NOW" };
+  const draft = { submissionId: project.id, channel: "SMS", message: "Olá {nome}, visita a nossa banca na feira.", filter: { courses: ["Direito"] }, sendWhen: "NOW" };
 
   check("sem sessão não entra", (await call(null, "GET", `${M}/config`)).status === 401);
   let r = await call(owner, "GET", `${M}/config`);
@@ -97,16 +97,25 @@ async function main() {
   r = await call(boss, "PUT", `${M}/admin/config`, { isOpen: true, smsUnitPrice: 10, whatsappUnitPrice: null, paymentReference: "10.116", paymentPhone: "937624785" });
   check("a administração define o preço", r.status === 200, r);
   r = await call(owner, "GET", `${M}/audience?submissionId=${project.id}`);
-  const tdm = r.body.groups?.find((group: any) => group.classCode === "TDM");
-  check("grupos só com totais", tdm?.registered === 5 && tdm?.sms === 2 && !JSON.stringify(r.body).includes("Pessoa") && !JSON.stringify(r.body).includes("92300"), r.body);
+  const tdm = r.body.cells?.find((cell: any) => cell.classCode === "TDM");
+  check("grupos só com totais", tdm?.registered === 5 && tdm?.reachable === 3 && !JSON.stringify(r.body).includes("Pessoa") && !JSON.stringify(r.body).includes("92300"), r.body);
   check("quem não é da equipa não vê grupos", (await call(visitor, "GET", `${M}/audience?submissionId=${project.id}`)).status === 403);
   check("quem não é da equipa não pede", (await call(visitor, "POST", `${M}/orders`, draft)).status === 404);
   r = await call(owner, "POST", `${M}/quote`, draft);
-  check("orçamento: 3 pessoas, 30 Kz", r.body.recipients === 3 && r.body.total === 30, r.body);
+  check("orçamento: 4 pessoas, 40 Kz, sem exigir autorização", r.body.recipients === 4 && r.body.total === 40, r.body);
+  r = await call(owner, "POST", `${M}/quote`, { ...draft, filter: { institutions: ["UOR"], courses: ["Direito"], years: [""], classCodes: ["TDN"] } });
+  check("o filtro cruza curso, ano e turma", r.body.recipients === 1, r.body);
+  check("cruzamento sem ninguém é recusado", (await call(owner, "POST", `${M}/quote`, { ...draft, filter: { courses: ["Direito"], years: ["4"] } })).status === 400);
+  check("só a administração vê o filtro da organização", (await call(owner, "GET", `${M}/admin/audience`)).status === 403 && (await call(boss, "GET", `${M}/admin/audience`)).body.cells.length > 0);
+  r = await call(boss, "POST", "/sms/admin/preview", { audience: { type: "STUDENT_FILTER", studentFilter: { courses: ["Direito"], classCodes: ["TDN"] } } });
+  const found = await call(boss, "POST", "/auth/students/search", { filter: { classCodes: ["TDN"] }, search: "pessoa 100" });
+  check("a procura de estudantes cruza texto e filtro", found.body.total === 1 && found.body.items[0].studentNumber === "1003", found.body);
+  check("um estudante não procura outros", (await call(owner, "POST", "/auth/students/search", {})).status === 403);
+  check("as mensagens da organização usam o mesmo filtro", r.body.totalRecipients === 1, r.body);
   check("WhatsApp sem preço fica fechado", (await call(owner, "POST", `${M}/quote`, { ...draft, channel: "WHATSAPP" })).status === 409);
   r = await call(owner, "POST", `${M}/orders`, { ...draft, totalAmount: 1 });
   const order = r.body;
-  check("pedido criado, o preço é do servidor", r.status === 201 && order.totalAmount === 30 && order.status === "AWAITING_PROOF", r);
+  check("pedido criado, o preço é do servidor", r.status === 201 && order.totalAmount === 40 && order.status === "AWAITING_PROOF", r);
   check("sem comprovativo não se aprova", (await call(boss, "POST", `${M}/admin/orders/${order.id}/approve`)).status === 409);
   check("outra pessoa não envia comprovativo", (await call(visitor, "POST", `${M}/orders/${order.id}/proof`, { name: "a.png", dataUrl: PNG })).status === 404);
   check("ficheiro de outro tipo é recusado", (await call(owner, "POST", `${M}/orders/${order.id}/proof`, { name: "a.html", dataUrl: "data:text/html;base64,PGI+" })).status === 400);
@@ -147,9 +156,9 @@ async function main() {
   env.OMBALA_SMS_DEFAULT_SENDER = "UOR";
   await prisma.studentProfileExtra.updateMany({ where: { student: { studentNumber: "1003" } }, data: { consentSms: false } });
   await Promise.all([1, 2, 3].map(() => call(boss, "POST", `${M}/admin/orders/${order.id}/send`)));
-  await new Promise((resolve) => setTimeout(resolve, 4_500));
+  await new Promise((resolve) => setTimeout(resolve, 7_000));
   now = await prisma.exhibitorMessageOrder.findUniqueOrThrow({ where: { id: order.id } });
-  check("envia uma vez a cada pessoa que ainda autoriza", sent.length === 2 && now.status === "SENT" && now.successCount === 2, { sent, now });
+  check("envia uma vez a cada pessoa do filtro", sent.length === 4 && now.status === "SENT" && now.successCount === 4, { sent, now });
   globalThis.fetch = realFetch;
 
   r = await call(null, "GET", "/fair");

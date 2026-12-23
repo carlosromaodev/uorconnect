@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "../../shared/prisma";
+import { loadFilteredStudentCandidates, studentFilterSchema } from "./student-filter";
 
 export const communicationSubmissionStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
 
@@ -16,10 +17,12 @@ export const communicationAudienceTypeSchema = z.enum([
   "COURSE_OR_EXHIBITORS",
   "WINNERS",
   "SELECTED_STUDENTS",
+  "STUDENT_FILTER",
 ]);
 
 export const communicationAudienceSchema = z.object({
   type: communicationAudienceTypeSchema,
+  studentFilter: studentFilterSchema.optional(),
   studentClassCodes: z.array(z.string().trim().min(1).max(40)).max(200).optional(),
   studentCourses: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
   courseIds: z.array(z.coerce.number().int().positive()).max(100).optional(),
@@ -546,6 +549,8 @@ export async function resolveAudienceCandidates(audience: CommunicationAudienceI
       return loadSubmissionCandidates({ onlyWinners: true });
     case "SELECTED_STUDENTS":
       return loadSelectedStudentCandidates(audience);
+    case "STUDENT_FILTER":
+      return loadFilteredStudentCandidates(audience.studentFilter);
     default:
       return [];
   }
@@ -577,6 +582,8 @@ export function audienceTypeLabel(type: CommunicationAudienceType) {
       return "Vencedores";
     case "SELECTED_STUDENTS":
       return "Selecionados manualmente";
+    case "STUDENT_FILTER":
+      return "Curso, ano e turma";
     default:
       return type;
   }

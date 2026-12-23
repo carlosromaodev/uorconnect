@@ -1,3 +1,4 @@
+import { loadFilterCells, searchStudents, studentSearchSchema } from "../../communication/student-filter";
 import { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -1838,6 +1839,11 @@ export async function authRoutes(app: FastifyInstance, opts: {
         return reply.send(profile);
       }
     );
+
+    adminApp.get("/students/filter", async () => loadFilterCells());
+
+    adminApp.post("/students/search", { schema: { body: studentSearchSchema } }, async (request) =>
+      searchStudents(request.body as z.infer<typeof studentSearchSchema>));
 
     adminApp.get(
       "/students/paged",

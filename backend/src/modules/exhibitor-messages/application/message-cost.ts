@@ -42,12 +42,3 @@ export function normalizeAngolanPhone(value?: string | null) {
   if (digits.length === 12 && digits.startsWith("244")) digits = digits.slice(3);
   return /^9\d{8}$/.test(digits) ? digits : null;
 }
-
-export type AudienceGroup = { course: string; classCode?: string | null };
-
-export function matchesAudience(person: MessagePerson, groups: AudienceGroup[]) {
-  const course = (person.course ?? "").trim();
-  const classCode = (person.classCode ?? "").trim();
-  return groups.some((group) => group.course === course
-    && (group.classCode === undefined || group.classCode === null || group.classCode === classCode));
-}
