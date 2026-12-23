@@ -2769,7 +2769,8 @@ model FairSetting {
 /// Bolsa de projetos: saldo fictício de cada conta.
 model FairWallet {
   studentId Int      @id
-  balance   Int
+  initial   Int
+  cash      Int
   isTeacher Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
@@ -2779,12 +2780,36 @@ model FairInvestment {
   id           Int      @id @default(autoincrement())
   studentId    Int
   submissionId Int
-  amount       Int
+  units        Float
+  cost         Int
   createdAt    DateTime @default(now())
   updatedAt    DateTime @default(now()) @updatedAt
 
   @@unique([studentId, submissionId])
   @@index([submissionId])
+}
+
+/// Partes em circulação de cada projeto; o preço sai daqui.
+model FairStock {
+  submissionId Int      @id
+  units        Float    @default(0)
+  suspended    Boolean  @default(false)
+  updatedAt    DateTime @default(now()) @updatedAt
+}
+
+/// Cada compra (BUY) ou venda (SELL) feita na bolsa.
+model FairTrade {
+  id           Int      @id @default(autoincrement())
+  studentId    Int
+  submissionId Int
+  side         String
+  amount       Int
+  units        Float
+  price        Float
+  createdAt    DateTime @default(now())
+
+  @@index([submissionId, id])
+  @@index([studentId, id])
 }
 
 /// Memorial de cada projeto: PENDING, APPROVED ou REJECTED.

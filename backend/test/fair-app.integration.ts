@@ -41,7 +41,7 @@ async function main() {
   // Colunas criadas pela migração contra as que o Prisma espera.
   const expected = sql(["--from-schema", oldSchema], ["--to-schema", "prisma/schema.deploy.prisma"]);
   const wanted = [...expected.matchAll(/CREATE TABLE "(\w+)" \(([\s\S]*?)\n\);/g)].flatMap(([, table, body]) =>
-    [...body.matchAll(/^\s+"(\w+)" (\S+)( NOT NULL)?/gm)].map(([, column, , notNull]) => `${table}.${column}.${notNull ? "NO" : "YES"}`));
+    [...body.matchAll(/^\s+"(\w+)" (DOUBLE PRECISION|\S+)( NOT NULL)?/gm)].map(([, column, , notNull]) => `${table}.${column}.${notNull ? "NO" : "YES"}`));
   const real = await db.query<{ k: string }>("select table_name||'.'||column_name||'.'||is_nullable as k from information_schema.columns where table_schema='public'");
   const have = new Set(real.rows.map((row) => row.k));
   check("as tabelas são iguais às do esquema", wanted.length > 50 && wanted.every((item) => have.has(item)), wanted.filter((item) => !have.has(item)));
@@ -160,17 +160,53 @@ async function main() {
   check("a administração muda a feira", (await call(boss, "PUT", "/fair/admin/event", event)).status === 200);
   check("a administração muda as fases", (await call(boss, "PUT", "/fair/admin/phases", { phases: r.body.phases })).status === 200);
 
+  r = await call(null, "GET", "/fair/entrants");
+  check("lista de inscritos sem dados de pessoas", r.body.length >= 1 && r.body[0].confirmed >= 0 && !/leader|members|phone|student/i.test(JSON.stringify(Object.keys(r.body[0]))), r.body);
+
+  const W = `/fair/wallet/${project.id}/trade`;
   r = await call(visitor, "GET", "/fair/wallet");
-  check("carteira com 10 000", r.body.available === 10_000, r.body);
-  r = await call(visitor, "PUT", `/fair/wallet/${project.id}`, { amount: 6_000 });
-  check("investir desconta", r.body.available === 4_000, r.body);
-  check("não passa do saldo", (await call(visitor, "PUT", `/fair/wallet/${project.id}`, { amount: 10_001 })).status === 409);
-  check("a equipa não investe em si", (await call(owner, "PUT", `/fair/wallet/${project.id}`, { amount: 10 })).status === 403);
+  check("carteira com 10 000", r.body.cash === 10_000 && r.body.value === 10_000 && r.body.state === "OPEN", r.body);
+  r = await call(visitor, "POST", W, { side: "BUY", amount: 6_000 });
+  check("investir desconta e não cria dinheiro", r.body.cash === 4_000 && Math.abs(r.body.value - 10_000) <= 1, r.body);
+  check("não passa do saldo", (await call(visitor, "POST", W, { side: "BUY", amount: 4_001 })).status === 409);
+  check("a equipa não investe em si", (await call(owner, "POST", W, { side: "BUY", amount: 10 })).status === 403);
+  const third = await prisma.student.findFirstOrThrow({ where: { studentNumber: "1003" } });
+  await call(third, "POST", W, { side: "BUY", amount: 10_000 });
+  r = await call(visitor, "GET", "/fair/wallet");
+  check("sobe quando outros investem", r.body.value > 10_010, r.body);
   r = await call(null, "GET", "/fair/market");
-  check("a bolsa mostra totais", r.body[0]?.total === 6_000 && r.body[0]?.investors === 1, r.body);
-  check("retirar devolve o saldo", (await call(visitor, "PUT", `/fair/wallet/${project.id}`, { amount: 0 })).body.available === 10_000);
+  check("a bolsa mostra preço e subida", r.body[0]?.price > 100 && r.body[0]?.growth > 0 && r.body[0]?.investors === 2 && r.body[0]?.history.length === 2, r.body);
+  r = await call(null, "GET", "/fair/market/ranking");
+  check("a classificação esconde quem não autorizou", r.body[0]?.growth > 0 && r.body.every((row: any) => row.name === null), r.body);
+  await prisma.studentProfileExtra.updateMany({ where: { studentId: visitor.id }, data: { consentPublicProfile: true } });
+  check("e mostra quem autorizou", (await call(null, "GET", "/fair/market/ranking")).body[0]?.name === "Pessoa 1002");
+  r = await call(visitor, "POST", W, { side: "SELL", amount: 1_000 });
+  check("vende uma parte", r.body.cash === 5_000 && r.body.positions.length === 1, r.body);
+  r = await call(visitor, "POST", W, { side: "SELL" });
+  check("vende tudo", r.body.positions.length === 0 && r.body.cash > 10_000 && r.body.movements.length === 3, r.body);
+  const before = r.body.cash;
+  for (let turn = 0; turn < 5; turn += 1) {
+    await call(visitor, "POST", W, { side: "BUY", amount: 9_000 });
+    r = await call(visitor, "POST", W, { side: "SELL" });
+  }
+  check("comprar e vender sozinho não dá lucro", r.body.cash <= before && r.body.cash >= before - 5, { before, after: r.body.cash });
+  const both = await Promise.all([1, 2].map(() => call(visitor, "POST", W, { side: "BUY", amount: 9_000 })));
+  check("dois pedidos ao mesmo tempo não gastam o mesmo saldo", both.filter((item) => item.status === 200).length === 1, both.map((item) => item.status));
+  check("um estudante não suspende", (await call(visitor, "PUT", `/fair/admin/market/${project.id}`, { suspended: true })).status === 403);
+  await call(boss, "PUT", `/fair/admin/market/${project.id}`, { suspended: true });
+  check("projeto suspenso não se negoceia", (await call(visitor, "POST", W, { side: "SELL" })).status === 409);
+  await call(boss, "PUT", `/fair/admin/market/${project.id}`, { suspended: false });
+  await call(boss, "PUT", "/fair/admin/event", { ...event, walletState: "PAUSED" });
+  check("a pausa trava tudo", (await call(visitor, "POST", W, { side: "SELL" })).body.message === "A bolsa está em pausa.");
+  await call(boss, "PUT", "/fair/admin/event", { ...event, instagramUrl: "https://www.instagram.com/feira" });
   check("a administração dá saldo maior a um professor", (await call(boss, "PUT", "/fair/admin/wallets/1002", { balance: 50_000, isTeacher: true })).status === 200);
-  check("o professor vê o saldo maior", (await call(visitor, "GET", "/fair/wallet")).body.available === 50_000);
+  r = await call(visitor, "GET", "/fair/wallet");
+  check("o professor vê o saldo maior", r.body.initial === 50_000 && r.body.value > 49_000 && r.body.isTeacher, r.body);
+  check("não baixa o saldo abaixo do investido", (await call(boss, "PUT", "/fair/admin/wallets/1002", { balance: 100, isTeacher: true })).status === 409);
+
+  r = await call(visitor, "POST", "/fair/instagram", {});
+  check("seguir o Instagram dá pontos", r.body.points === 10, r.body);
+  check("mas só uma vez", (await call(visitor, "POST", "/fair/instagram", {})).body.points === 0);
 
   check("só a equipa junta fotografias", (await call(visitor, "POST", "/fair/memories", { submissionId: project.id, moment: "Montagem", dataUrl: PNG })).status === 403);
   r = await call(owner, "POST", "/fair/memories", { submissionId: project.id, moment: "Montagem", caption: "A banca", dataUrl: PNG });

@@ -6,7 +6,9 @@ import { recordAdminAudit } from "../../audit/application/audit.service";
 import { adminGuard, requireAdminPermission } from "../../auth/http/admin.middleware";
 import { authGuard } from "../../auth/http/auth.middleware";
 import { recordExhibitorScoreAdjustment } from "../../exhibitor-scoring/application/exhibitor-scoring.service";
+import { parseStoredExhibitorScoreConfig } from "../../exhibitor-scoring/application/exhibitor-scoring.config";
 import { storeMediaDataUrl } from "../../media/application/media-storage";
+import { getMarket, getMarketRanking, readWallet, setWalletInitial, tradeStock } from "../application/fair-market";
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hour = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -20,9 +22,15 @@ const eventSchema = z.object({
   place: z.string().trim().min(2).max(160),
   walletBalance: z.number().int().min(0).max(100_000_000),
   teacherWalletBalance: z.number().int().min(0).max(100_000_000).nullable(),
-  walletOpen: z.boolean(),
+  walletState: z.enum(["OPEN", "PAUSED", "CLOSED"]),
   memoryPoints: z.number().int().min(0).max(500).nullable(),
-  instagramUrl: z.string().url().max(300).nullable(),
+  instagramUrl: z.string().url().startsWith("https://").max(300).nullable(),
+  instagramPoints: z.number().int().min(0).max(100),
+  theme: z.string().trim().max(200),
+  address: z.string().trim().max(200),
+  entry: z.string().trim().max(200),
+  highlights: z.array(z.string().trim().min(1).max(120)).max(12),
+  winnersPublished: z.boolean(),
 });
 const phasesSchema = z.object({
   phases: z.array(z.object({
@@ -38,8 +46,8 @@ export type FairEvent = z.infer<typeof eventSchema>;
 
 const DEFAULT_EVENT: FairEvent = {
   name: "Feira de Informática", edition: "2.ª edição", date: "2027-01-25", opensAt: "09:00", closesAt: "18:00",
-  place: "Auditório da UOR", walletBalance: 10_000, teacherWalletBalance: null, walletOpen: true, memoryPoints: null,
-  instagramUrl: null,
+  place: "Auditório da UOR", walletBalance: 10_000, teacherWalletBalance: null, walletState: "OPEN", memoryPoints: null,
+  instagramUrl: null, instagramPoints: 10, theme: "", address: "", entry: "", highlights: [], winnersPublished: false,
 };
 const DEFAULT_PHASES: z.infer<typeof phasesSchema>["phases"] = [
   { key: "inscricoes", title: "Inscrições abertas", detail: "Submete o teu projeto, negócio ou produto.", from: null, to: "2027-01-02" },
@@ -75,17 +83,17 @@ const isTeamMember = async (submissionId: number, studentId: number) => Boolean(
 }));
 
 /** A bolsa fecha à hora de fecho da feira, em Luanda (UTC+1). */
-export const walletIsOpen = (event: FairEvent, now = new Date()) =>
-  event.walletOpen && now.getTime() < Date.parse(`${event.date}T${event.closesAt}:00+01:00`);
+export const walletState = (event: FairEvent, now = new Date()) =>
+  now.getTime() >= Date.parse(`${event.date}T${event.closesAt}:00+01:00`) ? "CLOSED" as const : event.walletState;
 
-async function readWallet(studentId: number, event: FairEvent) {
-  const [wallet, investments] = await Promise.all([
-    prisma.fairWallet.findUnique({ where: { studentId } }),
-    prisma.fairInvestment.findMany({ where: { studentId }, select: { submissionId: true, amount: true } }),
-  ]);
-  const balance = wallet?.balance ?? event.walletBalance;
-  const invested = investments.reduce((sum, item) => sum + item.amount, 0);
-  return { balance, invested, available: balance - invested, isTeacher: wallet?.isTeacher ?? false, isOpen: walletIsOpen(event), investments };
+const luandaDay = (iso: string) => new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
+
+/** Rondas que o motor de pontos aplica no dia da feira. */
+async function readRounds(event: FairEvent) {
+  const stored = await prisma.exhibitorScoreConfig.findFirst({ where: { eventKey: "main-event", active: true }, orderBy: { version: "desc" } });
+  return (parseStoredExhibitorScoreConfig(stored).rounds ?? [])
+    .filter((round) => round.status !== "DRAFT" && luandaDay(round.startsAt) === event.date)
+    .map(({ key, label, multiplier, startsAt, endsAt }) => ({ key, label, multiplier, startsAt, endsAt }));
 }
 
 export async function fairRoutes(app: FastifyInstance, opts: { env: Env }) {
@@ -94,15 +102,29 @@ export async function fairRoutes(app: FastifyInstance, opts: { env: Env }) {
   /* Público: dados da feira, bolsa por projeto, memorial aprovado e respostas da equipa. */
   app.get("/", async () => {
     const [event, phases] = await Promise.all([getFairEvent(), readSetting("phases", DEFAULT_PHASES)]);
-    return { event, phases };
+    return { event: { ...event, walletState: walletState(event) }, phases, rounds: await readRounds(event) };
   });
 
-  app.get("/market", async () => {
-    const rows = await prisma.fairInvestment.groupBy({ by: ["submissionId"], _sum: { amount: true }, _count: { studentId: true } });
-    return rows
-      .map((row) => ({ submissionId: row.submissionId, total: row._sum.amount ?? 0, investors: row._count.studentId }))
-      .sort((a, b) => b.total - a.total);
+  /* Candidaturas desta edição. Só dados do grupo, sem nomes nem contactos de pessoas. */
+  app.get("/entrants", async () => {
+    const rows = await prisma.submission.findMany({
+      where: { deletedAt: null, status: { in: ["PENDING", "APPROVED"] } }, orderBy: { id: "desc" }, take: 300,
+      select: {
+        id: true, type: true, status: true, name: true, description: true, area: true, course: true, stage: true, category: true,
+        productType: true, teamSize: true, createdAt: true, bannerUrl: true, memberConfirmations: { select: { confirmedAt: true } },
+      },
+    });
+    return rows.map(({ memberConfirmations, bannerUrl, ...row }) => ({
+      ...row,
+      // A imagem de quem ainda não foi aprovado não se mostra.
+      bannerUrl: row.status === "APPROVED" ? bannerUrl : null,
+      teamSize: Math.max(row.teamSize ?? 0, memberConfirmations.length, 1),
+      confirmed: memberConfirmations.filter((member) => member.confirmedAt).length,
+    }));
   });
+
+  app.get("/market", async () => getMarket());
+  app.get("/market/ranking", async () => getMarketRanking());
 
   app.get("/memories", async () => prisma.fairMemory.findMany({
     where: { status: "APPROVED" }, orderBy: { id: "desc" }, take: 500,
@@ -126,36 +148,52 @@ export async function fairRoutes(app: FastifyInstance, opts: { env: Env }) {
       if (!request.student) return reply.code(401).send({ message: "Entra com a tua conta de estudante." });
     });
 
-    own.get("/wallet", async (request) => readWallet(request.student!.id, await getFairEvent()));
+    const wallet = async (studentId: number) => {
+      const event = await getFairEvent();
+      return { ...await readWallet(studentId, event.walletBalance), state: walletState(event) };
+    };
+    own.get("/wallet", async (request) => wallet(request.student!.id));
 
-    /* Põe, muda ou retira (0) o valor investido num projeto. */
-    own.put("/wallet/:id", {
-      schema: { params: idParams, body: z.object({ amount: z.number().int().min(0).max(100_000_000) }) },
+    /* Compra ou vende partes de um projeto. Sem valor, a venda é de tudo. */
+    own.post("/wallet/:id/trade", {
+      schema: { params: idParams, body: z.object({ side: z.enum(["BUY", "SELL"]), amount: z.number().int().min(1).max(100_000_000).optional() }) },
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
     }, async (request, reply) => {
       const submissionId = (request.params as { id: number }).id;
-      const { amount } = request.body as { amount: number };
+      const { side, amount } = request.body as { side: "BUY" | "SELL"; amount?: number };
       const studentId = request.student!.id;
       const event = await getFairEvent();
-      if (!walletIsOpen(event)) return reply.code(409).send({ message: "A bolsa está fechada." });
+      const state = walletState(event);
+      if (state !== "OPEN") return reply.code(409).send({ message: state === "PAUSED" ? "A bolsa está em pausa." : "A bolsa está fechada." });
+      if (side === "BUY" && !amount) return reply.code(400).send({ message: "Escolhe quanto queres investir." });
       const project = await prisma.submission.findFirst({ where: { id: submissionId, status: "APPROVED", deletedAt: null }, select: { id: true } });
-      if (!project) return reply.code(404).send({ message: "Projeto não encontrado." });
-      if (await isTeamMember(submissionId, studentId)) return reply.code(403).send({ message: "Não podes investir no teu próprio projeto." });
-      await prisma.fairWallet.upsert({ where: { studentId }, update: {}, create: { studentId, balance: event.walletBalance } });
-      const accepted = await prisma.$transaction(async (tx) => {
-        // Bloqueia a carteira: dois pedidos ao mesmo tempo não gastam o mesmo saldo.
-        const wallet = await tx.fairWallet.update({ where: { studentId }, data: { updatedAt: new Date() } });
-        const others = await tx.fairInvestment.aggregate({ where: { studentId, submissionId: { not: submissionId } }, _sum: { amount: true } });
-        if ((others._sum.amount ?? 0) + amount > wallet.balance) return false;
-        if (amount === 0) await tx.fairInvestment.deleteMany({ where: { studentId, submissionId } });
-        else {
-          await tx.fairInvestment.upsert({
-            where: { studentId_submissionId: { studentId, submissionId } }, update: { amount }, create: { studentId, submissionId, amount },
-          });
-        }
-        return true;
+      if (!project && side === "BUY") return reply.code(404).send({ message: "Projeto não encontrado." });
+      if (side === "BUY" && await isTeamMember(submissionId, studentId)) return reply.code(403).send({ message: "Não podes investir no teu próprio projeto." });
+      const problem = await tradeStock({ studentId, submissionId, side, amount, initial: event.walletBalance });
+      if (problem) return reply.code(409).send({ message: problem });
+      return wallet(studentId);
+    });
+
+    /* Seguir o Instagram: conta uma vez, pela palavra da pessoa. */
+    own.get("/instagram", async (request) => ({
+      done: Boolean(await prisma.passportPointLedger.findUnique({ where: { businessKey: `fair-instagram:${request.student!.id}` }, select: { id: true } })),
+    }));
+    own.post("/instagram", async (request, reply) => {
+      const event = await getFairEvent();
+      if (!event.instagramUrl) return reply.code(409).send({ message: "Esta tarefa ainda não está aberta." });
+      const student = await prisma.student.findUniqueOrThrow({ where: { id: request.student!.id }, select: { id: true, studentNumber: true, name: true, course: true } });
+      const businessKey = `fair-instagram:${student.id}`;
+      if (await prisma.passportPointLedger.findUnique({ where: { businessKey } })) return { done: true, points: 0 };
+      // Inativa no catálogo: o site antigo não tem este ecrã.
+      const mission = await prisma.passportMission.upsert({
+        where: { key: "instagram-follow" }, update: {},
+        create: { key: "instagram-follow", type: "SOCIAL", title: "Seguir o Instagram da feira", points: event.instagramPoints, active: false },
       });
-      if (!accepted) return reply.code(409).send({ message: "Não tens saldo que chegue." });
-      return readWallet(studentId, event);
+      await prisma.passportPointLedger.create({ data: {
+        businessKey, studentId: student.id, studentNumber: student.studentNumber, studentName: student.name, studentCourse: student.course,
+        missionId: mission.id, sourceType: "SOCIAL", sourceId: "instagram", points: event.instagramPoints, reason: "Seguiu o Instagram da feira",
+      } });
+      return { done: true, points: event.instagramPoints };
     });
 
     own.get("/memories/mine", async (request) => prisma.fairMemory.findMany({
@@ -272,12 +310,26 @@ export async function fairRoutes(app: FastifyInstance, opts: { env: Env }) {
       const matches = await prisma.student.findMany({ where: { studentNumber, deletedAt: null }, select: { id: true }, take: 2 });
       if (matches.length !== 1) return reply.code(matches.length ? 409 : 404).send({ message: matches.length ? "Este número existe em mais de uma instituição." : "Conta não encontrada." });
       const studentId = matches[0].id;
-      const wallet = await prisma.fairWallet.upsert({ where: { studentId }, update: body, create: { studentId, ...body } });
+      const wallet = await setWalletInitial(studentId, body.balance, body.isTeacher);
+      if (!wallet) return reply.code(409).send({ message: "Esta pessoa já investiu mais do que esse saldo." });
       await recordAdminAudit({
         actorStudentNumber: actor(request), action: "fair.wallet", entityType: "FairWallet", entityId: studentId,
         summary: `Saldo da bolsa mudado para ${body.balance} Kz fictícios`,
       });
       return wallet;
+    });
+
+    admin.put("/admin/market/:id", {
+      schema: { params: idParams, body: z.object({ suspended: z.boolean() }) }, config: requireAdminPermission(["VOTES"]),
+    }, async (request) => {
+      const submissionId = (request.params as { id: number }).id;
+      const { suspended } = request.body as { suspended: boolean };
+      const stock = await prisma.fairStock.upsert({ where: { submissionId }, update: { suspended }, create: { submissionId, suspended } });
+      await recordAdminAudit({
+        actorStudentNumber: actor(request), action: "fair.market", entityType: "FairStock", entityId: submissionId,
+        summary: suspended ? "Projeto suspenso na bolsa" : "Projeto de volta à bolsa",
+      });
+      return stock;
     });
   });
 }

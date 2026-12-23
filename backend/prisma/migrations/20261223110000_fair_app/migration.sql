@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS "FairSetting" (
 );
 CREATE TABLE IF NOT EXISTS "FairWallet" (
   "studentId" INTEGER NOT NULL,
-  "balance" INTEGER NOT NULL,
+  "initial" INTEGER NOT NULL,
+  "cash" INTEGER NOT NULL,
   "isTeacher" BOOLEAN NOT NULL DEFAULT false,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -77,13 +78,34 @@ CREATE TABLE IF NOT EXISTS "FairInvestment" (
   "id" SERIAL NOT NULL,
   "studentId" INTEGER NOT NULL,
   "submissionId" INTEGER NOT NULL,
-  "amount" INTEGER NOT NULL,
+  "units" DOUBLE PRECISION NOT NULL,
+  "cost" INTEGER NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "FairInvestment_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "FairInvestment_studentId_submissionId_key" ON "FairInvestment"("studentId", "submissionId");
 CREATE INDEX IF NOT EXISTS "FairInvestment_submissionId_idx" ON "FairInvestment"("submissionId");
+CREATE TABLE IF NOT EXISTS "FairStock" (
+  "submissionId" INTEGER NOT NULL,
+  "units" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  "suspended" BOOLEAN NOT NULL DEFAULT false,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "FairStock_pkey" PRIMARY KEY ("submissionId")
+);
+CREATE TABLE IF NOT EXISTS "FairTrade" (
+  "id" SERIAL NOT NULL,
+  "studentId" INTEGER NOT NULL,
+  "submissionId" INTEGER NOT NULL,
+  "side" TEXT NOT NULL,
+  "amount" INTEGER NOT NULL,
+  "units" DOUBLE PRECISION NOT NULL,
+  "price" DOUBLE PRECISION NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "FairTrade_pkey" PRIMARY KEY ("id")
+);
+CREATE INDEX IF NOT EXISTS "FairTrade_submissionId_id_idx" ON "FairTrade"("submissionId", "id");
+CREATE INDEX IF NOT EXISTS "FairTrade_studentId_id_idx" ON "FairTrade"("studentId", "id");
 CREATE TABLE IF NOT EXISTS "FairMemory" (
   "id" SERIAL NOT NULL,
   "submissionId" INTEGER NOT NULL,
@@ -111,8 +133,8 @@ CREATE TABLE IF NOT EXISTS "FairCommentReply" (
 );
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'uor_runtime') THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON "ExhibitorMessageConfig", "ExhibitorMessageOrder", "ExhibitorMessageDelivery", "FairSetting", "FairWallet", "FairInvestment", "FairMemory", "FairCommentReply" TO uor_runtime;
-    GRANT USAGE, SELECT ON SEQUENCE "ExhibitorMessageOrder_id_seq", "ExhibitorMessageDelivery_id_seq", "FairInvestment_id_seq", "FairMemory_id_seq" TO uor_runtime;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON "ExhibitorMessageConfig", "ExhibitorMessageOrder", "ExhibitorMessageDelivery", "FairSetting", "FairWallet", "FairInvestment", "FairStock", "FairTrade", "FairMemory", "FairCommentReply" TO uor_runtime;
+    GRANT USAGE, SELECT ON SEQUENCE "ExhibitorMessageOrder_id_seq", "ExhibitorMessageDelivery_id_seq", "FairInvestment_id_seq", "FairTrade_id_seq", "FairMemory_id_seq" TO uor_runtime;
   END IF;
 END $$;
 COMMIT;
