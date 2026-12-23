@@ -30,6 +30,7 @@ const officialUorConnectOrigins = new Set([
   "https://uorconnect.space",
   "https://www.uorconnect.space",
   "https://admin.uorconnect.space",
+  "https://app.uorconnect.space",
 ]);
 
 export const sensitiveLogPaths = [
