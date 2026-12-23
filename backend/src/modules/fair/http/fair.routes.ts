@@ -47,7 +47,10 @@ export type FairEvent = z.infer<typeof eventSchema>;
 const DEFAULT_EVENT: FairEvent = {
   name: "Feira de Informática", edition: "2.ª edição", date: "2027-01-25", opensAt: "09:00", closesAt: "18:00",
   place: "Auditório da UOR", walletBalance: 10_000, teacherWalletBalance: null, walletState: "OPEN", memoryPoints: null,
-  instagramUrl: null, instagramPoints: 10, theme: "", address: "", entry: "", highlights: [], winnersPublished: false,
+  instagramUrl: "https://www.instagram.com/neic__uor/", instagramPoints: 10,
+  theme: "Mesa de Debate e Feira de Informática Aplicada à Gestão", address: "Universidade Óscar Ribas, Campus Central",
+  entry: "Gratuita, aberta a estudantes universitários",
+  highlights: ["Debates sobre inovação, dados e gestão", "Feira de soluções tecnológicas", "Networking e workshops"], winnersPublished: false,
 };
 const DEFAULT_PHASES: z.infer<typeof phasesSchema>["phases"] = [
   { key: "inscricoes", title: "Inscrições abertas", detail: "Submete o teu projeto, negócio ou produto.", from: null, to: "2027-01-02" },
@@ -101,8 +104,14 @@ export async function fairRoutes(app: FastifyInstance, opts: { env: Env }) {
 
   /* Público: dados da feira, bolsa por projeto, memorial aprovado e respostas da equipa. */
   app.get("/", async () => {
-    const [event, phases] = await Promise.all([getFairEvent(), readSetting("phases", DEFAULT_PHASES)]);
-    return { event: { ...event, walletState: walletState(event) }, phases, rounds: await readRounds(event) };
+    const [event, phases, voting] = await Promise.all([
+      getFairEvent(), readSetting("phases", DEFAULT_PHASES),
+      prisma.submissionConfig.findUnique({ where: { key: "default" }, select: { votingPaused: true } }),
+    ]);
+    return {
+      event: { ...event, walletState: walletState(event) }, phases, rounds: await readRounds(event),
+      votingPaused: voting?.votingPaused ?? true,
+    };
   });
 
   /* Candidaturas desta edição. Só dados do grupo, sem nomes nem contactos de pessoas. */
@@ -146,6 +155,23 @@ export async function fairRoutes(app: FastifyInstance, opts: { env: Env }) {
     own.register(authGuard, { env });
     own.addHook("preHandler", async (request, reply) => {
       if (!request.student) return reply.code(401).send({ message: "Entra com a tua conta de estudante." });
+    });
+
+    /* O que esta conta já fez: votos com a ronda em que caíram, gostos e comentários. */
+    own.get("/activity", async (request) => {
+      const studentId = request.student!.id;
+      const [votes, likes, comments, events] = await Promise.all([
+        prisma.studentVote.findMany({ where: { studentId }, orderBy: { id: "asc" }, select: { submissionId: true, createdAt: true } }),
+        prisma.studentLike.findMany({ where: { studentId }, select: { submissionId: true } }),
+        prisma.studentComment.findMany({ where: { studentId }, select: { id: true, submissionId: true, createdAt: true } }),
+        prisma.exhibitorScoreEvent.findMany({ where: { studentId, roundKey: { not: null } }, select: { submissionId: true, multiplier: true } }),
+      ]);
+      const multiplier = new Map(events.map((event) => [event.submissionId, event.multiplier]));
+      return {
+        votes: votes.map((vote) => ({ ...vote, multiplier: multiplier.get(vote.submissionId) ?? 1 })),
+        likes: likes.map((like) => like.submissionId),
+        comments,
+      };
     });
 
     const wallet = async (studentId: number) => {

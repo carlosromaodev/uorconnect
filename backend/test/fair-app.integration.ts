@@ -220,6 +220,9 @@ async function main() {
   check("só a equipa responde", (await call(visitor, "PUT", `/fair/comment-replies/${comment.id}`, { content: "Olá" })).status === 403);
   check("a equipa responde", (await call(owner, "PUT", `/fair/comment-replies/${comment.id}`, { content: "Obrigado" })).status === 200);
   check("a resposta aparece", (await call(null, "GET", `/fair/comment-replies?submissionId=${project.id}`)).body[0]?.content === "Obrigado");
+  await prisma.studentVote.create({ data: { studentId: visitor.id, submissionId: project.id } });
+  r = await call(visitor, "GET", "/fair/activity");
+  check("a conta recorda votos e comentários", r.body.votes?.[0]?.submissionId === project.id && r.body.votes[0].multiplier === 1 && r.body.comments.length === 1, r.body);
   check("cada decisão fica na auditoria", await prisma.adminAuditLog.count({ where: { action: { startsWith: "exhibitor_messages." } } }) >= 4);
 
   console.log(`\n${checks - failures} de ${checks} certas`);
