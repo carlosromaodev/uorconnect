@@ -10,7 +10,7 @@ const ui={a:"Todas",o:"dest",v:"montra",d:1,t:"Tudo",k:[1,1,1],ed:null};let novo
 /* palestrantes desta edição e, à parte, quem falou na de maio de 2026 */
 const spA=s=>(s.createdAt||"")<"2026-12",spE=()=>(B.sp||[]).filter(s=>!spA(s)),spV=()=>(B.sp||[]).filter(spA);
 /* fotografias dos oradores de maio que a organização entregou; a da administração, se houver, vale mais */
-const FOT={"Manuel Muenho":"img/or-manuel-muenho.webp"};
+const FOT={"Manuel Muenho":"img/or-manuel-muenho.webp","Rabin Kiketu":"img/or-rabin-kiketu.webp"};
 const spM=s=>({id:s.id,n:s.name,e:s.specialty||"",b:s.bio||"",t:(s.talk||"").replace(/^Dia \d+ /,""),d:"",f:s.avatarUrl||(spA(s)&&FOT[s.name])||""});
 const D0=window.D,D={P:[],A:[],SP:[],SV:[],CB:D0.CB},MP={};
 /* ── do servidor para os ecrãs ── */
