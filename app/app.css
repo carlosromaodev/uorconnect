@@ -1181,3 +1181,5 @@ body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
 .prf{margin:18px 0 22px}.prf h3{font-size:20px;letter-spacing:.01em}.pgm .avr{margin:14px 0 0}
 [aria-busy=true]{opacity:.6;pointer-events:none}
 .vle ul li{display:block}.vle ul li b{margin-right:6px}
+.abre{min-height:80vh;min-height:80dvh;display:grid;place-content:center;justify-items:center;gap:18px;color:var(--mut);font-size:15px}.abre p{margin:0}
+body:has(.abre) #bar{visibility:hidden}
