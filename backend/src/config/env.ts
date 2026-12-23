@@ -53,7 +53,7 @@ const envSchema = z.object({
   DEFAULT_ADMIN_STUDENT_NUMBERS: z.string().default(""),
   PUBLIC_API_URL: z.string().url().optional(),
   PUBLIC_APP_URL: z.string().url().optional(),
-  UORCONNECT_EVENT_NAME: z.string().min(2).max(160).default("UOR Connect"),
+  UORCONNECT_EVENT_NAME: z.string().min(2).max(160).default("Feira de Informática e Gestão"),
   UORCONNECT_EVENT_DATE: z.string().min(2).max(120).default("Data a confirmar"),
   UORCONNECT_EVENT_LOCATION: z.string().min(2).max(160).default("Universidade Óscar Ribas"),
   UORCONNECT_INSTITUTION_NAME: z.string().min(2).max(160).default("Universidade Óscar Ribas"),

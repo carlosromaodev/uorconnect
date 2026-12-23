@@ -21,6 +21,29 @@ type TrainerJwtPayload = {
 
 type JwtPayload = StudentJwtPayload | JuryJwtPayload | TrainerJwtPayload;
 
+type StudentSessionCutoffs = ReadonlyMap<string, number>;
+
+// Per-account cutoff. Stored as deployment configuration, not in Git or in student data.
+function parseStudentSessionCutoffs(raw: string | undefined): StudentSessionCutoffs {
+  if (!raw?.trim()) return new Map();
+  const config: unknown = JSON.parse(raw);
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    throw new Error("UOR_STUDENT_SESSION_CUTOFFS must map student numbers to epoch seconds");
+  }
+
+  const cutoffs = new Map<string, number>();
+  for (const [studentNumber, issuedAfter] of Object.entries(config)) {
+    if (!/^\d{8,12}$/.test(studentNumber) || typeof issuedAfter !== "number"
+      || !Number.isSafeInteger(issuedAfter) || issuedAfter <= 0) {
+      throw new Error("Invalid student session cutoff configuration");
+    }
+    cutoffs.set(studentNumber, issuedAfter);
+  }
+  return cutoffs;
+}
+
+const studentSessionCutoffs = parseStudentSessionCutoffs(process.env.UOR_STUDENT_SESSION_CUTOFFS);
+
 export function signStudentToken(studentId: number, studentNumber: string, env: Env) {
   const payload: StudentJwtPayload = { sub: studentId, studentNumber, role: "student" };
   return jwt.sign(payload, env.JWT_SECRET, { expiresIn: "7d" });
@@ -37,7 +60,14 @@ export function signTrainerToken(trainerRequestId: number, trainerPhone: string,
 }
 
 export function verifyAuthToken(token: string, env: Env): JwtPayload {
-  return jwt.verify(token, env.JWT_SECRET) as unknown as JwtPayload;
+  const verified = jwt.verify(token, env.JWT_SECRET) as JwtPayload & { iat?: number };
+  if (verified.role === "student") {
+    const cutoff = studentSessionCutoffs.get(verified.studentNumber);
+    if (cutoff !== undefined && (typeof verified.iat !== "number" || verified.iat <= cutoff)) {
+      throw new Error("Student session has been revoked");
+    }
+  }
+  return verified;
 }
 
 export function verifyStudentToken(token: string, env: Env): StudentJwtPayload {
@@ -63,3 +93,4 @@ export function verifyTrainerToken(token: string, env: Env): TrainerJwtPayload {
   }
   return payload;
 }
+

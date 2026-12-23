@@ -29,6 +29,9 @@ const prismaMock = vi.hoisted(() => ({
     findFirst: vi.fn(),
     create: vi.fn(),
   },
+  numberedSubmissionInvite: {
+    findUnique: vi.fn(async () => null),
+  },
 }));
 
 vi.mock("../../../shared/prisma", () => ({
@@ -308,17 +311,16 @@ describe("exhibitor manual generation", () => {
 
     const html = vi.mocked(renderPdfFromHtml).mock.calls.at(-1)?.[0] ?? "";
 
-    expect(html).toContain("Componentes do sistema");
-    expect(html).toContain("Guia vivo no telemóvel");
-    expect(html).toContain("QR de conversão do projeto");
+    expect(html).toContain("Manual do Expositor");
+    expect(html).toContain("Plano do dia");
+    expect(html).toContain("Como conduzir uma visita");
+    expect(html).toContain("A Minha Área no telemóvel");
+    expect(html).toContain("QR de votação");
     expect(html).toContain("Gerar QR de votação");
-    expect(html).toContain("Minha Área do expositor");
-    expect(html).toContain("Detalhes públicos do projeto");
-    expect(html).toContain("Guardar detalhes públicos");
-    expect(html).toContain("Remover membros do grupo");
-    expect(html).toContain("Remover membro");
-    expect(html).toContain("Desafio do Expositor");
-    expect(html).toContain("Mapa do expositor");
-    expect(html).toContain("Ranking interno dos embaixadores");
+    expect(html).toContain("Confirmação da equipa");
+    expect(html).toContain("Desafio do expositor");
+    expect(html).toContain("Como a equipa ganha pontos");
+    expect(html).toContain("Impressão e verificação final");
+    expect(html).not.toContain("WORKSHOP 2026");
   });
 });

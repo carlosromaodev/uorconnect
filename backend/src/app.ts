@@ -45,6 +45,7 @@ export const sensitiveLogPaths = [
   "req.body.moodlePassword",
   "req.body.code",
   "req.body.token",
+  "req.params.token",
   "req.body.cookieJar",
   "req.body.dataUrl",
   "username",
@@ -95,6 +96,17 @@ export function buildApp(env: Env, deps?: AppDependencies) {
     // The production Nginx ingress forwards one canonical client IP.
     trustProxy: env.UOR_TRUST_FRONTEND_PROXY ? 1 : false,
     logger: {
+      serializers: {
+        req(request) {
+          return {
+            method: request.method,
+            url: request.url?.replace(/(\/(?:numbered-invitations|equipa\/vagas)\/)[^/?#]+/g, "$1[REDACTED]"),
+            host: request.host,
+            remoteAddress: request.ip,
+            remotePort: request.socket?.remotePort,
+          };
+        },
+      },
       redact: {
         paths: [...sensitiveLogPaths],
         censor: "[REDACTED]",
