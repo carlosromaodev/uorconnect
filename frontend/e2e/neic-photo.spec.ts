@@ -12,7 +12,10 @@ test("NEIC mobile accepts a gallery image and retains camera and consent", async
   });
   await page.goto("/admin");
   const essentials = page.getByRole("button", { name: "Apenas essenciais", exact: true });
-  if (await essentials.isVisible()) await essentials.click();
+  // Wait for the asynchronous cookie banner in a fresh browser context.
+  await expect(essentials).toBeVisible();
+  await essentials.click();
+  await expect(essentials).toBeHidden();
   const gallery = page.getByLabel("Escolher da galeria", { exact: true });
   const camera = page.getByLabel("Tirar fotografia", { exact: true });
   await expect(gallery).toBeAttached();
