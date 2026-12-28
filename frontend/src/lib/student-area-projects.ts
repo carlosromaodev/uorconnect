@@ -2,6 +2,7 @@ export type StudentAreaProjectTeamMemberState = {
   isResponsible?: boolean;
   confirmed?: boolean;
   expectedStudentNumber?: string | null;
+  numberedSlot?: number | null;
 };
 
 export type StudentAreaProjectTeamState = {
@@ -56,7 +57,9 @@ export function getProjectTeamCardState(project: StudentAreaProjectTeamState) {
   const rejected = isRejectedProjectSubmission(project);
   const confirmationRequired = requiresProjectTeamConfirmation(project);
   const confirmed = !confirmationRequired || project.teamAllConfirmed;
-  const missingMemberStudentNumbers = confirmationRequired
+  const usesNumberedVacancies = /\/equipa\/vagas\//.test(project.teamInviteUrl ?? "")
+    || (project.teamMembers ?? []).some((member) => typeof member.numberedSlot === "number");
+  const missingMemberStudentNumbers = confirmationRequired && !usesNumberedVacancies
     && (project.teamMembers ?? []).some((member) => (
       !member.isResponsible
       && !member.confirmed
@@ -73,6 +76,7 @@ export function getProjectTeamCardState(project: StudentAreaProjectTeamState) {
 
   return {
     confirmationRequired,
+    usesNumberedVacancies,
     confirmed,
     isRejected: rejected,
     label,

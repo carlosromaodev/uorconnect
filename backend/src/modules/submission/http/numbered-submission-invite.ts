@@ -135,11 +135,11 @@ async function getInvite(client: Prisma.TransactionClient, token: string) {
   });
   if (!invite) throw new NumberedInviteError(404, "Link de participação não encontrado.");
   const state = getNumberedDraftState(invite);
-  if (state !== "ACTIVE") return { invite, state };
+  if (state !== "ACTIVE") return { invite, state } as const;
   if (!invite.submission || invite.submission.deletedAt || invite.submission.status === "REJECTED") {
     return { invite, state: "EXPIRED" as const };
   }
-  return { invite, state };
+  return { invite, state } as const;
 }
 
 export async function getNumberedInvitePreview(token: string) {

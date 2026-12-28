@@ -36,6 +36,8 @@ import {
   setToken,
 } from "@/lib/api";
 import { buildSubmeterSchema } from "./submeter.schema";
+import { NumberedInvitePanel } from "./NumberedInvitePanel";
+import { useNumberedInviteDraft } from "./useNumberedInviteDraft";
 import {
   buildSubmissionMembers,
   getAdditionalMemberInputPlaceholder,
@@ -373,6 +375,40 @@ export default function Submeter() {
   const latestPaymentProofRef = useRef("");
   const selectedPaymentProofFileRef = useRef<File | null>(null);
 
+  const numberedDraft = useNumberedInviteDraft({
+    studentId: isEditMode ? null : student?.id ?? null,
+    form: {
+      name: form.name.trim(),
+      description: form.description.trim(),
+      type: kind ? submissionTypeToApi(kind) : undefined,
+      area: form.area,
+      course: form.academicCourse,
+      stage: form.stage,
+      category: form.category,
+      productType: form.productType,
+      observations: form.observations,
+      needs: form.needs,
+    },
+    onRecover: ({ form: restored }) => {
+      if (!restored) return;
+      if (restored.type) setKind(typeFromReceipt(restored.type));
+      setForm((current) => ({
+        ...current,
+        name: restored.name ?? current.name,
+        description: restored.description ?? current.description,
+        area: restored.area ?? current.area,
+        academicCourse: restored.course || current.academicCourse,
+        stage: restored.stage ?? current.stage,
+        category: restored.category ?? current.category,
+        productType: restored.productType ?? current.productType,
+        observations: restored.observations ?? current.observations,
+        needs: restored.needs ?? current.needs,
+      }));
+    },
+  });
+  const numberedMode = !isEditMode && numberedDraft.draft !== null;
+
+
   useEffect(() => {
     const previousTitle = document.title;
     document.title = isEditMode ? "UOR Connect | Editar Submissão" : "UOR Connect | Submeter Exposição";
@@ -616,7 +652,15 @@ export default function Submeter() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!kind) return;
+    if (!kind || saving) return;
+    if (numberedDraft.recovering || numberedDraft.recoveryError) {
+      toast.error("Recupera o convite antes de submeter o projeto.");
+      return;
+    }
+    if (numberedDraft.draft && (numberedDraft.draft.state !== "PENDING" || Date.parse(numberedDraft.draft.expiresAt) <= Date.now())) {
+      toast.error("O convite expirou. Abre o painel e gera um novo antes de submeter.");
+      return;
+    }
 
     if (proofReading) {
       toast.info("Aguarda o carregamento do comprovativo terminar.");
@@ -638,7 +682,7 @@ export default function Submeter() {
       ...hydratedSubmissionForm,
       members: buildSubmissionMembers({
         leaderName: hydratedSubmissionForm.leaderName,
-        members: hydratedSubmissionForm.members,
+        members: numberedMode ? [] : hydratedSubmissionForm.members,
       }),
     };
     const parsed = buildSubmeterSchema(kind).safeParse(submissionForm);
@@ -685,6 +729,7 @@ export default function Submeter() {
         name: submissionForm.name.trim(),
         description: submissionForm.description.trim() || undefined,
         members: submissionForm.members,
+        numberedInviteDraftId: numberedDraft.draft?.draftId,
         leaderName: submissionForm.leaderName.trim(),
         leaderPhone: formatSubmissionPhone(submissionForm.phoneDigits),
         needs: submissionForm.needs,
@@ -709,7 +754,9 @@ export default function Submeter() {
         return;
       }
 
+      await numberedDraft.waitForSaves();
       const created = await api.submissions.create(payload);
+      if (numberedDraft.draft) numberedDraft.clear();
       toast.success("Submissão registada com sucesso.");
       navigate(created.receiptPath);
     } catch (error) {
@@ -1021,24 +1068,40 @@ export default function Submeter() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-semibold">Equipa</h2>
-                  <p className="field-note mt-1">Tu és o 1.º membro automaticamente. Adiciona os restantes nomes. Até 17 membros.</p>
+                  <p className="field-note mt-1">Tu és o 1.º membro automaticamente. Adiciona os restantes nomes. Até {MAX_SUBMISSION_TEAM_MEMBERS} membros.</p>
                 </div>
                 <span className="rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
-                  {visibleTeamMembers.length} membro(s)
+                  {numberedDraft.draft ? numberedDraft.draft.vacancyCount + " vaga(s)" : visibleTeamMembers.length + " membro(s)"}
                 </span>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row">
-                <Input value={memberInput} onChange={(event) => setMemberInput(event.target.value)} placeholder={memberInputPlaceholder} className="h-11 flex-1 rounded-xl px-4 text-base md:text-sm" />
-                <Button type="button" onClick={handleAddMember} className="h-11 rounded-xl">
+                <Input value={memberInput} disabled={numberedMode} onChange={(event) => setMemberInput(event.target.value)} placeholder={memberInputPlaceholder} className="h-11 flex-1 rounded-xl px-4 text-base md:text-sm" />
+                <Button type="button" disabled={numberedMode} onClick={handleAddMember} className="h-11 rounded-xl">
                   <Plus className="mr-2 h-4 w-4" />
                   Adicionar
                 </Button>
               </div>
+              {!isEditMode && student && (
+                <NumberedInvitePanel
+                  draft={numberedDraft.draft}
+                  recovering={numberedDraft.recovering}
+                  recoveryError={numberedDraft.recoveryError}
+                  namedCount={form.members.length}
+                  disabled={saving || !config.isOpen}
+                  savingChanges={numberedDraft.savingChanges}
+                  saveError={numberedDraft.saveError}
+                  onGenerate={numberedDraft.generate}
+                  onCancel={numberedDraft.cancel}
+                  onRetry={numberedDraft.retryRecovery}
+                />
+              )}
               {fieldError(errors, "members")}
 
               <div className="surface-scroll-y max-h-[32dvh] rounded-3xl border border-border/60 bg-background/80 p-4">
-                {visibleTeamMembers.length === 0 ? (
+                {numberedMode ? (
+                  <p className="text-sm text-muted-foreground">{responsibleMemberName || "Tu"} · responsável. Os colegas entram pelo link de participação.</p>
+                ) : visibleTeamMembers.length === 0 ? (
                   <p className="text-sm text-muted-foreground">O teu nome entra automaticamente como primeiro membro.</p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -1187,7 +1250,7 @@ export default function Submeter() {
 
             <div className="surface-card p-6">
               <div className="flex flex-col gap-3">
-                <Button type="submit" disabled={saving || proofReading || editingLocked || (!config.isOpen && !isEditMode)} className="h-11 rounded-xl">
+                <Button type="submit" disabled={saving || proofReading || editingLocked || numberedDraft.recovering || Boolean(numberedDraft.recoveryError) || (!config.isOpen && !isEditMode)} className="h-11 rounded-xl">
                   {saving || proofReading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                   {proofReading ? "A carregar comprovativo" : isEditMode ? "Atualizar e voltar ao recibo" : "Submeter e abrir recibo"}
                 </Button>

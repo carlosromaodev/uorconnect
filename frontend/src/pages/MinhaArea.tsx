@@ -2585,17 +2585,17 @@ export default function MinhaArea() {
       return;
     }
 
-    const confirmed = window.confirm(
-      `Remover ${member.name} do grupo do projeto "${submission.name}"?`,
-    );
+    const numberedSlot = member.numberedSlot;
+    const confirmed = window.confirm(numberedSlot != null
+      ? `Reabrir a vaga ${numberedSlot} e remover a confirmação de ${member.name}?`
+      : `Remover ${member.name} do grupo do projeto "${submission.name}"?`);
     if (!confirmed) return;
 
     try {
       setRemovingTeamMemberId(member.id);
-      const team = await api.submissions.removeTeamMember(
-        submission.id,
-        member.id,
-      );
+      const team = numberedSlot != null
+        ? await api.submissions.reopenNumberedInvitationSlot(submission.id, numberedSlot)
+        : await api.submissions.removeTeamMember(submission.id, member.id);
       setSubmissions((current) =>
         current.map((item) =>
           item.id === submission.id
@@ -2626,7 +2626,7 @@ export default function MinhaArea() {
         delete next[member.id];
         return next;
       });
-      toast.success("Membro removido do grupo.");
+      toast.success(numberedSlot != null ? "Vaga reaberta." : "Membro removido do grupo.");
     } catch (error) {
       if (isAuthError(error)) {
         setToken(null);
@@ -6141,7 +6141,7 @@ export default function MinhaArea() {
                             </div>
                           </div>
 
-                          <div className="mt-3 rounded-lg border border-white bg-white p-2.5">
+                          {!teamCardState.usesNumberedVacancies && <div className="mt-3 rounded-lg border border-white bg-white p-2.5">
                             <label className="block text-[11px] font-semibold text-muted-foreground">
                               Adicionar membro ao convite
                             </label>
@@ -6194,13 +6194,14 @@ export default function MinhaArea() {
                                 ? "O nome entra no convite da equipa e passa a aparecer na página pública do projeto."
                                 : "Esta candidatura já não aceita alterações de equipa."}
                             </p>
-                          </div>
+                          </div>}
 
                           {teamCardState.showMemberConfirmationList ? (
                             <div className="mt-3 grid gap-2">
                               {item.teamMembers.map((member) => {
                                 const canEditMemberNumber =
                                   teamCardState.canManageMembers &&
+                                  !teamCardState.usesNumberedVacancies &&
                                   !member.isResponsible &&
                                   !member.confirmed;
                                 const memberNumberDraft =
@@ -6222,7 +6223,8 @@ export default function MinhaArea() {
                                   removingTeamMemberId === member.id;
                                 const canRemoveMember =
                                   teamCardState.canManageMembers &&
-                                  !member.isResponsible;
+                                  !member.isResponsible &&
+                                  (!teamCardState.usesNumberedVacancies || (member.numberedSlot != null && member.confirmed));
                                 const externalCredentials =
                                   teamMemberExternalCredentials[member.id];
 
@@ -6238,7 +6240,9 @@ export default function MinhaArea() {
                                         </span>
                                         <span className="block truncate text-muted-foreground">
                                           {member.roleLabel}
-                                          {member.confirmed
+                                          {member.numberedSlot != null
+                                            ? ` · Vaga ${member.numberedSlot}${member.confirmed ? " · Confirmada" : " · Livre"}`
+                                            : member.confirmed
                                             ? ` · ${member.studentNumber || "Confirmado"}`
                                             : member.expectedStudentNumber
                                               ? ` · Nº ${member.expectedStudentNumber}`
@@ -6273,7 +6277,7 @@ export default function MinhaArea() {
                                           ) : (
                                             <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                                           )}
-                                          Remover membro
+                                          {member.numberedSlot != null ? "Reabrir vaga" : "Remover membro"}
                                         </Button>
                                       </div>
                                     ) : null}

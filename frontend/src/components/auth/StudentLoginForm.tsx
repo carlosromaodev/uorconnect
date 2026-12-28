@@ -62,12 +62,14 @@ export function StudentLoginForm({
   onSuccess,
   submitLabel = "Entrar",
   compact = false,
+  secretariaOnly = false,
 }: {
   onSuccess?: (student?: StudentProfile | null) => void;
   submitLabel?: string;
   compact?: boolean;
   mode?: "portal";
   allowConventional?: boolean;
+  secretariaOnly?: boolean;
 }) {
   const [loginMode, setLoginMode] = useState<"uor" | "isptec">("uor");
   const [identifierType, setIdentifierType] = useState<"studentNumber" | "username">("studentNumber");
@@ -140,7 +142,7 @@ export function StudentLoginForm({
 
   return (
     <form onSubmit={handleLogin} className={compact ? "space-y-4" : "space-y-5"}>
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      {!secretariaOnly && <div className="grid gap-2.5 sm:grid-cols-2">
         {(["uor", "isptec"] as const).map((provider) => {
           const theme = academicLoginThemes[provider];
           const active = loginMode === provider;
@@ -172,7 +174,7 @@ export function StudentLoginForm({
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="flex items-center gap-3 text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
         <span className="h-px flex-1 bg-slate-200" />

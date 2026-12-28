@@ -1,4 +1,4 @@
-export const MAX_SUBMISSION_TEAM_MEMBERS = 17;
+export const MAX_SUBMISSION_TEAM_MEMBERS = 39;
 export const MAX_ADDITIONAL_TEAM_MEMBERS = MAX_SUBMISSION_TEAM_MEMBERS - 1;
 
 function normalizeMemberName(value?: string | null) {

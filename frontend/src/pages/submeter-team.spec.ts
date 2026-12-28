@@ -23,20 +23,20 @@ describe("Submeter team members", () => {
     expect(getAdditionalMemberInputPlaceholder(15)).toBe("Adicionar nome do 17.º membro");
   });
 
-  it("does not duplicate the submitting student and keeps the total limit at 17", () => {
+  it("does not duplicate the submitting student and keeps the total limit at 39", () => {
     const members = buildSubmissionMembers({
       leaderName: "Carlos Junior",
       members: [
         "Carlos Junior",
-        ...Array.from({ length: 17 }, (_, index) => `Membro ${index + 2}`),
+        ...Array.from({ length: 39 }, (_, index) => `Membro ${index + 2}`),
       ],
     });
 
     expect(members).toHaveLength(MAX_SUBMISSION_TEAM_MEMBERS);
     expect(members[0]).toBe("Carlos Junior");
-    expect(MAX_SUBMISSION_TEAM_MEMBERS).toBe(17);
-    expect(members).toContain("Membro 17");
-    expect(members).not.toContain("Membro 18");
+    expect(MAX_SUBMISSION_TEAM_MEMBERS).toBe(39);
+    expect(members).toContain("Membro 39");
+    expect(members).not.toContain("Membro 40");
   });
 
   it("keeps receipt members editable without showing the submitting student twice", () => {

@@ -40,6 +40,7 @@ const MinhaArea = lazy(() => import("./pages/MinhaArea"));
 const SubmissionReceipt = lazy(() => import("./pages/SubmissionReceipt"));
 const PublicValidation = lazy(() => import("./pages/PublicValidation"));
 const TeamInvitation = lazy(() => import("./pages/TeamInvitation"));
+const NumberedTeamInvitation = lazy(() => import("./pages/NumberedTeamInvitation"));
 const TeamCredentialInvitation = lazy(() => import("./pages/TeamCredentialInvitation"));
 const TeamMemberProfile = lazy(() => import("./pages/TeamMemberProfile"));
 const CompletarPerfil = lazy(() => import("./pages/CompletarPerfil"));
@@ -74,6 +75,9 @@ function ChromeFallback({ position = "top" }: { position?: "top" | "bottom" }) {
 }
 
 function AnalyticsShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  // O caminho contém um token de convite; nunca o registar em analítica.
+  if (pathname.startsWith("/equipa/vagas/")) return <>{children}</>;
   return (
     <Suspense fallback={<>{children}</>}>
       <LazyAnalyticsProvider>{children}</LazyAnalyticsProvider>
@@ -213,6 +217,7 @@ const AppContent = () => {
                 <Route path="/equipa/credencial/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/convite/:token" element={<TeamCredentialInvitation />} />
                 <Route path="/equipa/perfil/:slug" element={<TeamMemberProfile />} />
+                <Route path="/equipa/vagas/:token" element={<NumberedTeamInvitation />} />
                 <Route path="/equipa/:token" element={<TeamInvitation />} />
                 <Route path="/validar/:token" element={<PublicValidation />} />
                 <Route path="/desafio/convite/:code" element={<PassportReferralInvite />} />
