@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { Suspense, lazy, type ReactNode, useEffect, useLayoutEffect } from "react";
+import { Suspense, lazy, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -8,6 +8,7 @@ import {
   isAdminAppHost,
   isSaasShowcaseHost,
 } from "@/lib/runtime-hosts";
+import "./desktop-navigation-motion.css";
 
 const queryClient = new QueryClient();
 
@@ -132,13 +133,47 @@ function AdminAppRedirect() {
   return null;
 }
 
+const DESKTOP_NAVIGATION_MOTION = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
+
+function DesktopRouteEntrance({ pathname, enabled, target }: {
+  pathname: string;
+  enabled: boolean;
+  target: RefObject<HTMLElement>;
+}) {
+  const previousPath = useRef(pathname);
+
+  useLayoutEffect(() => {
+    const changed = previousPath.current !== pathname;
+    previousPath.current = pathname;
+    const surface = target.current;
+    if (!changed || !enabled || !surface?.animate) return;
+    const motion = window.matchMedia(DESKTOP_NAVIGATION_MOTION);
+    if (!motion.matches) return;
+
+    // Keep existing router and scroll timing; avoid transforms that re-anchor fixed UI.
+    const entrance = surface.animate(
+      [{ opacity: 0.72 }, { opacity: 1 }],
+      { id: "uor-desktop-page-entry", duration: 230, easing: "cubic-bezier(0.2, 0.7, 0.25, 1)" },
+    );
+    const handlePreferenceChange = () => { if (!motion.matches) entrance.cancel(); };
+    motion.addEventListener("change", handlePreferenceChange);
+    return () => {
+      motion.removeEventListener("change", handlePreferenceChange);
+      entrance.cancel();
+    };
+  }, [enabled, pathname, target]);
+  return null;
+}
+
 const AppContent = () => {
+  const { pathname } = useLocation();
+  const routeSurface = useRef<HTMLElement>(null);
   const hostname = typeof window !== "undefined" ? window.location.hostname : "";
   const adminAppHost = isAdminAppHost(hostname);
   const saasShowcaseHost = isSaasShowcaseHost(hostname);
   return (
     <div className="uor-app-shell flex min-h-screen flex-col">
-      <main className="flex-1">
+      <main className="flex-1" ref={routeSurface}>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             {adminAppHost ? (
@@ -183,6 +218,16 @@ const AppContent = () => {
               </>
             )}
           </Routes>
+          <DesktopRouteEntrance
+            pathname={pathname}
+            enabled={!adminAppHost && !saasShowcaseHost && (
+              pathname === "/" ||
+              MEMORIAL_PATHS.includes(pathname) ||
+              /^\/(projetos|submissoes|minha-area\/projetos)\/[^/]+$/.test(pathname) ||
+              ["/inscricao", "/submeter", "/minha-area", "/completar-perfil", "/login"].includes(pathname)
+            )}
+            target={routeSurface}
+          />
         </Suspense>
       </main>
     </div>

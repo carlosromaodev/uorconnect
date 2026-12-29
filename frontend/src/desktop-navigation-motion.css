@@ -1,0 +1,13 @@
+/* Tactile feedback for public controls; individual scale composes with existing transforms. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .uor-app-shell :is(.m-desk-nav a, .m-desk-action, .m-enter, .m-cta, .m-filter-btn, .m-white-btn, .m-ghost-btn, .feira-nav, .feira button[type="submit"]):not(:disabled, [aria-disabled="true"]) {
+    transition-property: scale, transform, opacity, color, background-color, border-color, box-shadow;
+    transition-duration: 165ms;
+    transition-timing-function: cubic-bezier(0.18, 0.72, 0.28, 1);
+  }
+
+  .uor-app-shell :is(.m-desk-nav a, .m-desk-action, .m-enter, .m-cta, .m-filter-btn, .m-white-btn, .m-ghost-btn, .feira-nav, .feira button[type="submit"]):not(:disabled, [aria-disabled="true"]):active {
+    scale: 0.96;
+    transition-duration: 85ms;
+  }
+}

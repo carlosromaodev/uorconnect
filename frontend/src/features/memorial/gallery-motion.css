@@ -1,0 +1,26 @@
+/* Reuse the gallery's mobile circular reveal without changing its layout. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .memorial-shell[data-screen="gallery"] .m-stage {
+    animation: mStage 500ms cubic-bezier(.7,0,.2,1) both !important;
+  }
+  .m-gallery [data-gallery-reveal="next"] { --gallery-origin: 100%; }
+  .m-gallery [data-gallery-reveal="previous"] { --gallery-origin: 0%; }
+  .m-gallery [data-gallery-reveal] {
+    /* Explicit keyframes also animate newly mounted, non-adjacent photos. */
+    animation: mGalleryReveal 580ms cubic-bezier(.7,0,.2,1) both;
+    transition-property: none !important;
+  }
+  .m-gallery .m-viewer-photo { animation: mZoom 450ms cubic-bezier(.16,1,.3,1) both !important; }
+}
+
+@media (min-width: 1024px) {
+  .m-gallery .m-viewer-previous { pointer-events: none; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .m-gallery .m-viewer-previous { display: none; }
+}
+
+@keyframes mGalleryReveal {
+  from { clip-path: circle(0% at var(--gallery-origin) 60%); }
+  to { clip-path: circle(150% at var(--gallery-origin) 60%); }
+}
