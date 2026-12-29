@@ -307,7 +307,7 @@ function AppointmentForm({ context, token, academic, onClaim }: {
     }
     setReadingPhoto(true);
     try {
-      updateField("photoUrl", await readCompressedImageFileAsDataUrl(file, { maxLength: 460_000, maxDimension: 512 }));
+      updateField("photoUrl", await readCompressedImageFileAsDataUrl(file, { maxLength: 460_000, maxDimension: 512, lowMemory: true }));
     } catch (error) {
       setError(error instanceof Error ? error.message : "Não foi possível abrir a fotografia.");
     } finally {

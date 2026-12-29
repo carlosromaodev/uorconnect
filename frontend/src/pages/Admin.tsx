@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   Ban,
   Camera,
+  ImagePlus,
   Check,
   Lock,
 } from "lucide-react";
@@ -113,6 +114,7 @@ function AdminProfileCompletionGate({
 }) {
   const [form, setForm] = useState<AdminProfileForm>(() => buildInitialProfileForm(profile));
   const [saving, setSaving] = useState(false);
+  const [readingPhoto, setReadingPhoto] = useState(false);
 
   const updateForm = <Key extends keyof AdminProfileForm>(key: Key, value: AdminProfileForm[Key]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -129,10 +131,13 @@ function AdminProfileCompletionGate({
       return;
     }
 
+    setReadingPhoto(true);
     try {
-      updateForm("photoUrl", await readCompressedImageFileAsDataUrl(file, { maxLength: 460_000, maxDimension: 512 }));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível carregar a fotografia.");
+      updateForm("photoUrl", await readCompressedImageFileAsDataUrl(file, { maxLength: 460_000, maxDimension: 512, lowMemory: true }));
+    } catch {
+      toast.error("Não foi possível preparar a fotografia. Tenta escolher uma imagem menor da galeria ou fecha outras aplicações e tenta novamente.");
+    } finally {
+      setReadingPhoto(false);
     }
   };
 
@@ -142,6 +147,7 @@ function AdminProfileCompletionGate({
   const allRequiredDone = missingRequiredFields.length === 0;
 
   const handleSubmit = async () => {
+    if (readingPhoto || saving) return;
     if (!allRequiredDone) {
       toast.info(`Completa: ${missingRequiredFields.map((field) => field.label).join(", ")}.`);
       return;
@@ -239,11 +245,17 @@ function AdminProfileCompletionGate({
           </span>
           <div className="nucleus-flow-stack">
             <strong>{form.photoUrl ? "Fotografia da credencial" : "Adiciona a tua fotografia"}</strong>
-            <label className="nucleus-button">
-              {form.photoUrl ? "Alterar fotografia" : "Tirar fotografia"}
-              <input type="file" accept="image/*" capture="user" className="sr-only"
-                onChange={event => void handlePhoto(event.target.files?.[0] ?? null)} />
-            </label>
+            <div className="nucleus-photo-options nucleus-profile-photo-options">
+              <label className="nucleus-button"><Camera size={16} /> {form.photoUrl ? "Tirar nova fotografia" : "Tirar fotografia"}
+                <input type="file" accept="image/*" capture="user" className="sr-only" aria-label="Tirar fotografia" disabled={saving || readingPhoto}
+                  onChange={event => { const file = event.currentTarget.files?.[0] ?? null; event.currentTarget.value = ""; void handlePhoto(file); }} />
+              </label>
+              <label className="nucleus-secondary"><ImagePlus size={16} /> Escolher da galeria
+                <input type="file" accept="image/*" className="sr-only" aria-label="Escolher da galeria" disabled={saving || readingPhoto}
+                  onChange={event => { const file = event.currentTarget.files?.[0] ?? null; event.currentTarget.value = ""; void handlePhoto(file); }} />
+              </label>
+            </div>
+            {readingPhoto && <p className="nucleus-muted" role="status">A preparar a fotografia…</p>}
           </div>
         </div>
 
@@ -295,7 +307,7 @@ function AdminProfileCompletionGate({
           </div>
         </details>
         <div className="nucleus-bottom">
-          <button className="nucleus-button nucleus-primary-action" disabled={saving || !allRequiredDone} onClick={() => void handleSubmit()}>
+          <button className="nucleus-button nucleus-primary-action" disabled={readingPhoto || saving || !allRequiredDone} onClick={() => void handleSubmit()}>
             {saving ? <>A guardar… <span className="nucleus-spinner" /></> : <>Guardar e entrar <NucleusArrow /></>}
           </button>
         </div>
