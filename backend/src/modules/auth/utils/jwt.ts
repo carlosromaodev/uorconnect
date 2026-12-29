@@ -59,8 +59,26 @@ export function signTrainerToken(trainerRequestId: number, trainerPhone: string,
   return jwt.sign(payload, env.JWT_SECRET, { expiresIn: "7d" });
 }
 
+// JSON Web Tokens are untrusted input even after signature verification.
+function isAuthPayload(payload: unknown): payload is JwtPayload & { iat?: unknown } {
+  if (!payload || typeof payload !== "object" || !("sub" in payload)
+    || typeof payload.sub !== "number" || !Number.isSafeInteger(payload.sub)
+    || !("role" in payload)) return false;
+  switch (payload.role) {
+    case "student":
+      return "studentNumber" in payload && typeof payload.studentNumber === "string";
+    case "jury":
+      return "juryPhone" in payload && typeof payload.juryPhone === "string";
+    case "trainer":
+      return "trainerPhone" in payload && typeof payload.trainerPhone === "string";
+    default:
+      return false;
+  }
+}
+
 export function verifyAuthToken(token: string, env: Env): JwtPayload {
-  const verified = jwt.verify(token, env.JWT_SECRET) as JwtPayload & { iat?: number };
+  const verified: unknown = jwt.verify(token, env.JWT_SECRET);
+  if (!isAuthPayload(verified)) throw new Error("Invalid authentication token");
   if (verified.role === "student") {
     const cutoff = studentSessionCutoffs.get(verified.studentNumber);
     if (cutoff !== undefined && (typeof verified.iat !== "number" || verified.iat <= cutoff)) {

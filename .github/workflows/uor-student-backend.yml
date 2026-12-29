@@ -11,6 +11,7 @@ on:
     paths:
       - "backend/**"
       - "docs/vision/uor-connect-v2/**"
+      - ".github/workflows/uor-student-backend.yml"
 
 jobs:
   verify:
@@ -36,17 +37,46 @@ jobs:
       JWT_SECRET: ci-only-uor-student-secret-with-32-characters
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Synthetic pre-release schema comes from a pinned Git revision.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      # npm ci runs Prisma generation in prepare, so the Postgres schema must exist first.
+      - run: npm run prisma:prepare:postgres
       - run: npm ci
       - run: npm run prisma:generate:postgres
       - run: npm run prisma:generate:moodle-test
-      - run: npx prisma migrate deploy --schema prisma/schema.deploy.prisma
+      # The historical migration tree began in SQLite and is not a PostgreSQL
+      # baseline. Match staging's schema bootstrap for the isolated test DB.
+      - run: npm run prisma:push:postgres
+      # Independently exercise every PostgreSQL migration since the verified
+      # pre-numbered-slots baseline; fail on additions until explicitly covered.
+      - name: Verify PostgreSQL production migration compatibility
+        env:
+          DATABASE_URL: postgresql://uor:test-only@localhost:5432/uorconnect_migrations_test
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          baseline=380682a52cd7c7f96b6f26f2feafb17880d7eea8
+          numbered=prisma/migrations/20261219212000_numbered_submission_invites/migration.sql
+          fair=prisma/migrations/20261223110000_fair_app/migration.sql
+          expected=$(printf '%s\n' "backend/$numbered" "backend/$fair")
+          actual=$(git diff --name-only "$baseline" HEAD -- ':(top)backend/prisma/migrations')
+          test "$actual" = "$expected"
+          baseline_schema=$(mktemp "${RUNNER_TEMP}/uor-pre-numbered-XXXXXX.prisma")
+          trap 'rm -f "$baseline_schema"' EXIT
+          git show "$baseline:backend/prisma/schema.prisma" | sed 's/provider = "sqlite"/provider = "postgresql"/' > "$baseline_schema"
+          docker exec "$POSTGRES_CONTAINER" createdb -U uor uorconnect_migrations_test
+          npx prisma db push --schema "$baseline_schema"
+          docker exec -i "$POSTGRES_CONTAINER" psql -U uor -d uorconnect_migrations_test -v ON_ERROR_STOP=1 < "$numbered"
+          docker exec -i "$POSTGRES_CONTAINER" psql -U uor -d uorconnect_migrations_test -v ON_ERROR_STOP=1 < "$fair"
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.deploy.prisma --exit-code
       - run: npm run build
       - run: npm run test:uor-student
+      - run: npx vitest run src/modules/auth/utils/jwt.spec.ts
       - run: npm run security:scan:uor-student
       - run: npm run pagination:audit:uor-student
       - run: npm run docs:validate:uor-student
