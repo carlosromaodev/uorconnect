@@ -75,6 +75,8 @@ jobs:
           docker exec -i "$POSTGRES_CONTAINER" psql -U uor -d uorconnect_migrations_test -v ON_ERROR_STOP=1 < "$fair"
           npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.deploy.prisma --exit-code
       - run: npm run build
+      # The receipt PDF regression renders using the backend's Playwright Chromium.
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:uor-student
       - run: npx vitest run src/modules/auth/utils/jwt.spec.ts
       - run: npm run security:scan:uor-student
