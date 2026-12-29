@@ -7,7 +7,9 @@
         {
           "type": "request.headers",
           "op": "set",
-          "target": { "key": "ngrok-skip-browser-warning" },
+          "target": {
+            "key": "ngrok-skip-browser-warning"
+          },
           "args": "1"
         }
       ]
@@ -19,7 +21,17 @@
       },
       "continue": true
     },
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/index.html" }
-  ]
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
 }
